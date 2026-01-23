@@ -253,7 +253,7 @@ export default function QuickLinks() {
           <div className="flex items-center gap-3">
             <div className="relative w-10 h-10">
               <Image
-                src="/icon.png"
+                src="/uoh.png"
                 alt="School Logo"
                 width={40}
                 height={40}
@@ -272,7 +272,7 @@ export default function QuickLinks() {
           <div className="flex justify-center">
             <div className="relative w-8 h-8">
               <Image
-                src="/icon.png"
+                src="/uoh.png"
                 alt="School Logo"
                 width={32}
                 height={32}

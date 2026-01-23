@@ -4,7 +4,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 
+// Add Blog categories to menuItems
 const menuItems = [
+  {
+    title: "Blog",
+    links: [
+      { label: "All Articles", href: "/blog" },
+      { label: "Technology", href: "/blog/category/technology" },
+      { label: "Education", href: "/blog/category/education" },
+      { label: "Research", href: "/blog/category/research" },
+      { label: "Campus Life", href: "/blog/category/campus-life" },
+      { label: "Career Tips", href: "/blog/category/career-tips" },
+    ],
+  },
   {
     title: "Academics",
     links: [
@@ -64,17 +76,63 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
   const navRef = useRef<HTMLElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Function to load user from localStorage
+  const loadUserFromStorage = () => {
     if (typeof window !== "undefined") {
-      const storedUser = localStorage.getItem("user");
-      if (storedUser) {
-        try {
+      try {
+        const storedUser = localStorage.getItem("user");
+        if (storedUser) {
           setUser(JSON.parse(storedUser));
-        } catch {
+        } else {
           setUser(null);
         }
+      } catch (error) {
+        console.error("Error parsing user data:", error);
+        setUser(null);
       }
     }
+  };
+
+  // Load user on initial mount
+  useEffect(() => {
+    loadUserFromStorage();
+  }, []);
+
+  // Listen for storage changes (login/logout from other tabs or components)
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === "user") {
+        loadUserFromStorage();
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    
+    // Also listen for custom events (for same-tab login/logout)
+    const handleUserChange = () => {
+      loadUserFromStorage();
+    };
+
+    window.addEventListener("user-changed", handleUserChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("user-changed", handleUserChange);
+    };
+  }, []);
+
+  // Dispatch custom event when user logs in
+  const dispatchUserChangeEvent = () => {
+    window.dispatchEvent(new Event("user-changed"));
+  };
+
+  // Also add an interval to check for changes (fallback)
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      loadUserFromStorage();
+    }, 2000); // Check every 2 seconds
+
+    return () => clearInterval(intervalId);
   }, []);
 
   useEffect(() => {
@@ -106,6 +164,11 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
     localStorage.removeItem("user");
     setUser(null);
     setProfileDropdownOpen(false);
+    
+    // Dispatch event to notify other components
+    dispatchUserChangeEvent();
+    
+    // Redirect to home
     window.location.href = "/";
   };
 
@@ -215,13 +278,21 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
                 </div>
                 <div className="relative">
                   <div className="absolute inset-0 bg-white/10 rounded-full blur-sm group-hover:blur transition-all duration-300"></div>
-                  <Image
-                    src={user.profilePicture || "/default-avatar.png"}
-                    alt="Profile"
-                    width={44}
-                    height={44}
-                    className="relative rounded-full border-2 border-white/30 shadow-lg group-hover:border-indigo-300 transition-all duration-300"
-                  />
+                  <div className="relative w-11 h-11 rounded-full border-2 border-white/30 shadow-lg group-hover:border-indigo-300 transition-all duration-300 overflow-hidden bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                    {user.profilePicture ? (
+                      <Image
+                        src={user.profilePicture}
+                        alt="Profile"
+                        width={44}
+                        height={44}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-white font-bold text-lg">
+                        {user.fullName?.charAt(0) || "U"}
+                      </span>
+                    )}
+                  </div>
                   <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></div>
                 </div>
               </button>
@@ -353,13 +424,21 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
             {user ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-3 px-4 py-3 bg-white/10 rounded-xl">
-                  <Image
-                    src={user.profilePicture || "/default-avatar.png"}
-                    alt="Profile"
-                    width={50}
-                    height={50}
-                    className="rounded-full border-2 border-white/30"
-                  />
+                  <div className="w-12 h-12 rounded-full border-2 border-white/30 overflow-hidden bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                    {user.profilePicture ? (
+                      <Image
+                        src={user.profilePicture}
+                        alt="Profile"
+                        width={48}
+                        height={48}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-white font-bold text-xl">
+                        {user.fullName?.charAt(0) || "U"}
+                      </span>
+                    )}
+                  </div>
                   <div className="flex-1">
                     <p className="font-semibold text-white text-lg">{user.fullName}</p>
                     <p className="text-indigo-200 text-sm capitalize">{user.role}</p>

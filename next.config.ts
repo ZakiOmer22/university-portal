@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
       "picsum.photos",        // Random placeholder images
       "via.placeholder.com",  // Simple placeholder images
       'ui-avatars.com',
+      "api.dicebear.com", // Avatar generation service
       "randomuser.me",
       "res.cloudinary.com",   // (Optional) Cloudinary if used later
     ],

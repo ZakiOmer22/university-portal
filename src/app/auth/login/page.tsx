@@ -238,7 +238,7 @@ export default function LoginPage() {
             <div className="mb-6">
               <p className="text-sm text-gray-600 mb-3 text-center">Quick demo access:</p>
               <div className="flex gap-2 justify-center">
-                {['student', 'teacher', 'admin'].map((role) => (
+                {['student', 'teacher', 'admin', 'parent', 'employee'].map((role) => (
                   <button
                     key={role}
                     onClick={() => handleDemoLogin(role)}
