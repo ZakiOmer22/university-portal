@@ -3,14 +3,42 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Configure image optimization for external domains
   images: {
-    domains: [
-      "images.unsplash.com",  // Unsplash (departments, banners, etc.)
-      "picsum.photos",        // Random placeholder images
-      "via.placeholder.com",  // Simple placeholder images
-      'ui-avatars.com',
-      "api.dicebear.com", // Avatar generation service
-      "randomuser.me",
-      "res.cloudinary.com",   // (Optional) Cloudinary if used later
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'picsum.photos',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'via.placeholder.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'ui-avatars.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'api.dicebear.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'randomuser.me',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+        pathname: '/**',
+      },
     ],
   },
 
@@ -23,11 +51,6 @@ const nextConfig: NextConfig = {
 
   // ✅ Optional: Add React Strict Mode (recommended)
   reactStrictMode: true,
-
-  // ✅ Future-proof: ESLint settings (skip during builds if needed)
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
 
   // ✅ Future-proof: Typescript settings
   typescript: {
