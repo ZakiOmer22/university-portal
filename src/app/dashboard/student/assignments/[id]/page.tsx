@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, XCircle, Upload, Calendar, FileText, Clock, Download, User, Award } from "lucide-react";
 
-interface AssignmentDetail {
+interface Assignment {
     id: string;
     title: string;
     dueDate: string;
@@ -28,48 +28,8 @@ interface AssignmentDetail {
     };
 }
 
-// Dummy data for demonstration
-const dummyAssignmentDetails: Record<string, AssignmentDetail> = {
-    a1: {
-        id: "a1",
-        title: "Project Proposal",
-        dueDate: "2025-08-20T23:59:59Z",
-        courseCode: "CS101",
-        courseName: "Computer Science 101",
-        description: "Submit your project proposal outlining your topic, objectives, and methodology.",
-        instructions: "Your proposal should be 2-3 pages long and include:\n• Problem statement\n• Objectives\n• Methodology\n• Expected outcomes\n• Timeline\n\nFormat: PDF or Word document",
-        status: "pending",
-        maxScore: 100,
-        attachments: [
-            { name: "Assignment Guidelines.pdf", url: "#" },
-            { name: "Project Examples.zip", url: "#" }
-        ],
-        studentSubmission: undefined,
-    },
-    a3: {
-        id: "a3",
-        title: "Homework 5 - Linear Algebra Problems",
-        dueDate: "2025-08-18T23:59:59Z",
-        courseCode: "MATH201",
-        courseName: "Advanced Mathematics",
-        description: "Solve the set of problems listed in the homework sheet covering matrix operations and linear transformations.",
-        instructions: "Show all your work and calculations. Submit as a single PDF file.\n\nProblems to solve:\n1. Matrix multiplication\n2. Determinants\n3. Eigenvalues and eigenvectors\n4. Linear transformations",
-        status: "completed",
-        maxScore: 50,
-        teacherFeedback: "Excellent work on problems 1-3! For problem 4, remember to show the transformation matrix explicitly. Overall, great understanding of the concepts.",
-        attachments: [
-            { name: "Homework_Problems.pdf", url: "#" },
-            { name: "Solution_Template.docx", url: "#" }
-        ],
-        studentSubmission: {
-            fileName: "homework5_solutions.pdf",
-            submittedAt: "2025-08-15T14:30:00Z",
-            score: 45,
-        },
-    },
-};
 
-function StatusBadge({ status }: { status: AssignmentDetail["status"] }) {
+function StatusBadge({ status }: { status: Assignment["status"] }) {
     switch (status) {
         case "pending":
             return (
@@ -104,17 +64,13 @@ export default function AssignmentDetailPage() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [assignment, setAssignment] = useState<AssignmentDetail | null>(null);
-    const [user, setUser] = useState<{
-        fullName: string;
-        role: string;
-        profilePicture?: string;
-    } | null>(null);
-
+    const [assignment, setAssignment] = useState<Assignment | null>(null);
+    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; id: string } | null>(null);
     const [uploading, setUploading] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+    const [assignments, setAssignments] = useState<Assignment[]>([]);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -127,6 +83,7 @@ export default function AssignmentDetailPage() {
         "text/plain",
     ];
 
+    // In your assignment details page, replace the dummy data fetch with:
     useEffect(() => {
         const storedUser = localStorage.getItem("user");
         if (storedUser) setUser(JSON.parse(storedUser));
@@ -134,17 +91,57 @@ export default function AssignmentDetailPage() {
         setLoading(true);
         setError(null);
 
-        setTimeout(() => {
-            if (dummyAssignmentDetails[assignmentId]) {
-                setAssignment(dummyAssignmentDetails[assignmentId]);
-                setLoading(false);
-            } else {
-                setError("Assignment not found.");
+        async function fetchAssignmentDetails() {
+            try {
+                const authToken = localStorage.getItem("auth-token");
+                const response = await fetch(`/api/students/assignments/${assignmentId}`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(authToken && { 'Authorization': `Bearer ${authToken}` }),
+                    },
+                    credentials: 'include',
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+
+                    // Transform API response to match your frontend interface
+                    const transformedAssignment: Assignment = {
+                        id: data.assignment.id,
+                        title: data.assignment.title,
+                        dueDate: data.assignment.dueDate,
+                        courseCode: data.assignment.courseCode,
+                        courseName: data.assignment.courseName,
+                        description: data.assignment.description,
+                        status: data.isOverdue ? 'overdue' :
+                            data.submission ? 'completed' : 'pending',
+                        maxScore: data.assignment.maxScore,
+                        teacherFeedback: data.submission?.feedback,
+                        instructions: data.assignment.instructions,
+                        attachments: data.assignment.attachments,
+                        studentSubmission: data.submission ? {
+                            fileName: data.submission.fileName,
+                            submittedAt: data.submission.submittedAt,
+                            score: data.submission.score,
+                            feedback: data.submission.feedback
+                        } : undefined
+                    };
+
+                    setAssignment(transformedAssignment);
+                } else {
+                    const errorData = await response.json();
+                    setError(errorData.error || "Failed to load assignment");
+                }
+            } catch (err) {
+                setError("Failed to connect to server");
+            } finally {
                 setLoading(false);
             }
-        }, 1000);
-    }, [assignmentId]);
+        }
 
+        fetchAssignmentDetails();
+    }, [assignmentId]);
     function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
         setSubmitError(null);
         setSubmitSuccess(null);
@@ -280,7 +277,7 @@ export default function AssignmentDetailPage() {
                                         <FileText className="w-5 h-5 text-blue-600" />
                                         Assignment Details
                                     </h2>
-                                    
+
                                     <div className="space-y-4">
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div className="space-y-1">
@@ -292,21 +289,20 @@ export default function AssignmentDetailPage() {
                                                     </span>
                                                 </div>
                                                 {assignment.status === "pending" && (
-                                                    <span className={`text-sm font-medium ${
-                                                        daysUntilDue < 0 
+                                                    <span className={`text-sm font-medium ${daysUntilDue < 0
                                                             ? "text-red-600"
                                                             : daysUntilDue <= 2
-                                                            ? "text-amber-600"
-                                                            : "text-green-600"
-                                                    }`}>
-                                                        {daysUntilDue < 0 
+                                                                ? "text-amber-600"
+                                                                : "text-green-600"
+                                                        }`}>
+                                                        {daysUntilDue < 0
                                                             ? `${Math.abs(daysUntilDue)} days overdue`
                                                             : `${daysUntilDue} days remaining`
                                                         }
                                                     </span>
                                                 )}
                                             </div>
-                                            
+
                                             <div className="space-y-1">
                                                 <label className="text-sm font-medium text-gray-500">Status</label>
                                                 <StatusBadge status={assignment.status} />
@@ -338,7 +334,7 @@ export default function AssignmentDetailPage() {
                                             <CheckCircle2 className="w-5 h-5 text-green-600" />
                                             Your Submission
                                         </h2>
-                                        
+
                                         <div className="bg-green-50 border border-green-200 rounded-xl p-6 space-y-4">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
@@ -396,10 +392,9 @@ export default function AssignmentDetailPage() {
                                             <Upload className="w-5 h-5 text-amber-600" />
                                             Submit Assignment
                                         </h2>
-                                        
-                                        <div className={`border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200 ${
-                                            isUrgent ? "border-amber-300 bg-amber-50" : "border-gray-300 bg-gray-50"
-                                        }`}>
+
+                                        <div className={`border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200 ${isUrgent ? "border-amber-300 bg-amber-50" : "border-gray-300 bg-gray-50"
+                                            }`}>
                                             <Upload className="w-12 h-12 mx-auto mb-4 text-gray-400" />
                                             <h3 className="text-lg font-semibold text-gray-900 mb-2">
                                                 Upload Your Submission
@@ -407,7 +402,7 @@ export default function AssignmentDetailPage() {
                                             <p className="text-gray-600 mb-4 max-w-md mx-auto">
                                                 Drag and drop your file here, or click to browse
                                             </p>
-                                            
+
                                             <input
                                                 ref={fileInputRef}
                                                 type="file"
@@ -416,7 +411,7 @@ export default function AssignmentDetailPage() {
                                                 disabled={uploading}
                                                 className="hidden"
                                             />
-                                            
+
                                             <button
                                                 onClick={() => fileInputRef.current?.click()}
                                                 disabled={uploading}
@@ -425,7 +420,7 @@ export default function AssignmentDetailPage() {
                                                 <Upload className="w-4 h-4" />
                                                 Choose File
                                             </button>
-                                            
+
                                             {selectedFile && (
                                                 <div className="mt-4 p-3 bg-white border border-green-200 rounded-lg">
                                                     <div className="flex items-center justify-between">
@@ -459,11 +454,10 @@ export default function AssignmentDetailPage() {
                                             <button
                                                 onClick={handleSubmit}
                                                 disabled={uploading || !selectedFile}
-                                                className={`mt-6 w-full py-3 rounded-lg font-medium transition-all duration-200 ${
-                                                    uploading || !selectedFile
+                                                className={`mt-6 w-full py-3 rounded-lg font-medium transition-all duration-200 ${uploading || !selectedFile
                                                         ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                                                         : "bg-green-600 text-white hover:bg-green-700"
-                                                }`}
+                                                    }`}
                                             >
                                                 {uploading ? (
                                                     <div className="flex items-center justify-center gap-2">

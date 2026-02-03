@@ -1,3 +1,4 @@
+// app/dashboard/student/transcript/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -6,81 +7,91 @@ import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Printer, Download, Flag, Award, BookOpen, Calendar, User, Shield } from "lucide-react";
+import { Printer, Download, Flag, Award, BookOpen, Calendar, User, Shield, ChevronLeft, ChevronRight, FileText, GraduationCap, CreditCard, BarChart3, AlertCircle } from "lucide-react";
 
 interface CourseRecord {
+    id: string;
     code: string;
     name: string;
     creditHours: number;
     grade: string;
     gradePoint: number;
+    semester: number;
+    academicYear: string;
+    sectionId?: string;
+    instructor?: string;
+    remarks?: string;
 }
 
 interface SemesterRecord {
     semester: number;
+    academicYear: string;
     courses: CourseRecord[];
     semesterGPA: number;
     totalCredits: number;
+    earnedCredits: number;
+    attemptedCredits: number;
 }
 
-function generateCoursesForSemester(sem: number): CourseRecord[] {
-    const courses = [
-        { code: `CS${sem}01`, name: "Introduction to Programming", creditHours: 3 },
-        { code: `MATH${sem}02`, name: "Calculus and Analytical Geometry", creditHours: 4 },
-        { code: `ENG${sem}03`, name: "English Composition and Communication", creditHours: 2 },
-        { code: `HIST${sem}04`, name: "World History and Civilizations", creditHours: 3 },
-        { code: `PHY${sem}05`, name: "Physics Fundamentals", creditHours: 3 },
-        { code: `ELEC${sem}06`, name: "Professional Elective Course", creditHours: 2 },
-    ];
-
-    const gradeScale = [
-        { grade: "A", gp: 4.0 },
-        { grade: "A-", gp: 3.7 },
-        { grade: "B+", gp: 3.3 },
-        { grade: "B", gp: 3.0 },
-        { grade: "B-", gp: 2.7 },
-        { grade: "C+", gp: 2.3 },
-        { grade: "C", gp: 2.0 },
-        { grade: "C-", gp: 1.7 },
-        { grade: "D", gp: 1.0 },
-        { grade: "F", gp: 0.0 },
-    ];
-
-    return courses.map((c, i) => {
-        const g = gradeScale[(sem + i) % gradeScale.length];
-        return { ...c, grade: g.grade, gradePoint: g.gp };
-    });
+interface TranscriptData {
+    studentId: string;
+    studentName: string;
+    studentIdNumber: string;
+    program: string;
+    department: string;
+    admissionYear: string;
+    expectedGraduation: string;
+    semesters: SemesterRecord[];
+    cumulativeGPA: number;
+    totalCreditsEarned: number;
+    totalCreditsAttempted: number;
+    academicStanding: string;
+    issueDate: string;
+    transcriptId: string;
+    isOfficial: boolean;
+    isSample?: boolean;
 }
 
-function calculateSemesterGPA(courses: CourseRecord[]): { gpa: number; credits: number } {
-    let totalPoints = 0;
-    let totalCredits = 0;
-    courses.forEach(({ creditHours, gradePoint }) => {
-        totalPoints += creditHours * gradePoint;
-        totalCredits += creditHours;
-    });
-    return { gpa: totalPoints / totalCredits, credits: totalCredits };
+interface ApiResponse {
+    transcript: TranscriptData;
+    isSample?: boolean;
+    error?: string;
 }
 
-const transcriptData: SemesterRecord[] = Array.from({ length: 6 }, (_, i) => {
-    const sem = i + 1;
-    const courses = generateCoursesForSemester(sem);
-    const { gpa, credits } = calculateSemesterGPA(courses);
-    return {
-        semester: sem,
-        courses,
-        semesterGPA: gpa,
-        totalCredits: credits,
-    };
-});
+interface UserData {
+    id: string;
+    email: string;
+    role: string;
+    fullName: string;
+    profileImage?: string;
+    activated: boolean;
+    studentId?: string;
+    department?: string;
+    program?: string;
+    admissionYear?: string;
+}
 
 function GradeBadge({ grade }: { grade: string }) {
-    const getGradeColor = (grade: string) => {
-        if (grade === "A" || grade === "A-") return "bg-green-100 text-green-800 border-green-200";
-        if (grade === "B+" || grade === "B" || grade === "B-") return "bg-blue-100 text-blue-800 border-blue-200";
-        if (grade === "C+" || grade === "C" || grade === "C-") return "bg-yellow-100 text-yellow-800 border-yellow-200";
-        if (grade === "D") return "bg-orange-100 text-orange-800 border-orange-200";
-        return "bg-red-100 text-red-800 border-red-200";
+    const getGradeColor = (grade: string): string => {
+        const gradeMap: Record<string, string> = {
+            "A": "bg-green-100 text-green-800 border-green-200",
+            "A-": "bg-green-100 text-green-800 border-green-200",
+            "B+": "bg-blue-100 text-blue-800 border-blue-200",
+            "B": "bg-blue-100 text-blue-800 border-blue-200",
+            "B-": "bg-blue-100 text-blue-800 border-blue-200",
+            "C+": "bg-yellow-100 text-yellow-800 border-yellow-200",
+            "C": "bg-yellow-100 text-yellow-800 border-yellow-200",
+            "C-": "bg-yellow-100 text-yellow-800 border-yellow-200",
+            "D+": "bg-orange-100 text-orange-800 border-orange-200",
+            "D": "bg-orange-100 text-orange-800 border-orange-200",
+            "D-": "bg-orange-100 text-orange-800 border-orange-200",
+            "F": "bg-red-100 text-red-800 border-red-200",
+            "W": "bg-gray-100 text-gray-800 border-gray-200",
+            "I": "bg-purple-100 text-purple-800 border-purple-200",
+            "P": "bg-teal-100 text-teal-800 border-teal-200",
+            "NP": "bg-red-100 text-red-800 border-red-200"
+        };
+        return gradeMap[grade] || "bg-gray-100 text-gray-800 border-gray-200";
     };
 
     return (
@@ -90,38 +101,211 @@ function GradeBadge({ grade }: { grade: string }) {
     );
 }
 
+function getGPAStatus(gpa: number): { text: string; color: string; bg: string } {
+    if (gpa >= 3.7) return { text: "First Class Honors", color: "text-green-600", bg: "bg-green-50" };
+    if (gpa >= 3.3) return { text: "Second Class Upper", color: "text-blue-600", bg: "bg-blue-50" };
+    if (gpa >= 3.0) return { text: "Second Class Lower", color: "text-yellow-600", bg: "bg-yellow-50" };
+    if (gpa >= 2.0) return { text: "Pass", color: "text-orange-600", bg: "bg-orange-50" };
+    return { text: "Conditional", color: "text-red-600", bg: "bg-red-50" };
+}
+
 export default function TranscriptLetterPage() {
     const [loading, setLoading] = useState(true);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
+    const [transcript, setTranscript] = useState<TranscriptData | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [currentPage, setCurrentPage] = useState(0); // For paginating semesters
+    const [showAllSemesters, setShowAllSemesters] = useState(false);
+    const [downloadLoading, setDownloadLoading] = useState(false);
+    const [isSampleData, setIsSampleData] = useState(false);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
-        
-        setTimeout(() => setLoading(false), 700);
-    }, []);
+        async function fetchData() {
+            try {
+                setLoading(true);
+                setError(null);
+                setIsSampleData(false);
 
-    const cumulative = transcriptData.reduce(
-        (acc, sem) => {
-            acc.totalPoints += sem.semesterGPA * sem.totalCredits;
-            acc.totalCredits += sem.totalCredits;
-            return acc;
-        },
-        { totalPoints: 0, totalCredits: 0 }
-    );
+                // Get user from localStorage for UI display
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    try {
+                        const parsedUser = JSON.parse(storedUser) as UserData;
+                        setUser(parsedUser);
+                        
+                        if (parsedUser.role !== 'student') {
+                            setError("Transcript is only available for students");
+                            setLoading(false);
+                            return;
+                        }
+                    } catch (parseError) {
+                        console.error('Failed to parse user data:', parseError);
+                        // Continue without user data
+                    }
+                }
 
-    const cumulativeGPA = cumulative.totalCredits > 0 ? cumulative.totalPoints / cumulative.totalCredits : 0;
-    const totalCredits = cumulative.totalCredits;
+                console.log('Fetching transcript data from API...');
+                
+                // Fetch transcript
+                const response = await fetch('/api/students/transcript', {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
 
-    function getGPAStatus(gpa: number) {
-        if (gpa >= 3.7) return { text: "First Class Honors", color: "text-green-600", bg: "bg-green-50" };
-        if (gpa >= 3.3) return { text: "Second Class Upper", color: "text-blue-600", bg: "bg-blue-50" };
-        if (gpa >= 3.0) return { text: "Second Class Lower", color: "text-yellow-600", bg: "bg-yellow-50" };
-        if (gpa >= 2.0) return { text: "Pass", color: "text-orange-600", bg: "bg-orange-50" };
-        return { text: "Conditional", color: "text-red-600", bg: "bg-red-50" };
+                if (response.ok) {
+                    const data = await response.json() as ApiResponse;
+                    console.log('Transcript data received successfully');
+                    
+                    if (data.transcript) {
+                        setTranscript(data.transcript);
+                        setIsSampleData(data.isSample || false);
+                        setError(null);
+                        console.log('Loaded transcript data for student:', data.transcript.studentName);
+                    } else {
+                        setError('No transcript data available');
+                        setTranscript(null);
+                    }
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        setError('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        setError('Access denied. Transcript is only available for students.');
+                    } else if (response.status === 404) {
+                        // Generate sample data for demonstration
+                        console.log('No transcript found, generating sample data for demonstration');
+                        generateSampleTranscript();
+                        setIsSampleData(true);
+                        return;
+                    } else if (response.status === 500) {
+                        setError(`Server error: ${errorText}`);
+                    } else {
+                        setError(`Failed to load transcript: ${errorText}`);
+                    }
+                    
+                    setTranscript(null);
+                }
+            } catch (err) {
+                console.error('Error fetching data:', err);
+                // Generate sample data on any error
+                console.log('Error fetching transcript, generating sample data');
+                generateSampleTranscript();
+                setIsSampleData(true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function generateSampleTranscript() {
+            const sampleTranscript: TranscriptData = {
+                studentId: 'demo-user-id',
+                studentName: user?.fullName || 'Demo Student',
+                studentIdNumber: user?.studentId || '2024-00123',
+                program: user?.program || 'Bachelor of Computer Science',
+                department: user?.department || 'Computer Science',
+                admissionYear: user?.admissionYear || '2023',
+                expectedGraduation: '2027',
+                semesters: [
+                    {
+                        semester: 1,
+                        academicYear: '2023-2024',
+                        courses: [
+                            { id: '1', code: 'CS101', name: 'Introduction to Programming', creditHours: 3, grade: 'A', gradePoint: 4.0, semester: 1, academicYear: '2023-2024', instructor: 'Dr. Smith' },
+                            { id: '2', code: 'MATH101', name: 'Calculus I', creditHours: 4, grade: 'B+', gradePoint: 3.3, semester: 1, academicYear: '2023-2024', instructor: 'Prof. Johnson' },
+                            { id: '3', code: 'ENG101', name: 'English Composition', creditHours: 3, grade: 'A-', gradePoint: 3.7, semester: 1, academicYear: '2023-2024', instructor: 'Dr. Williams' },
+                        ],
+                        semesterGPA: 3.67,
+                        totalCredits: 10,
+                        earnedCredits: 10,
+                        attemptedCredits: 10
+                    },
+                    {
+                        semester: 2,
+                        academicYear: '2023-2024',
+                        courses: [
+                            { id: '4', code: 'CS102', name: 'Data Structures', creditHours: 3, grade: 'A', gradePoint: 4.0, semester: 2, academicYear: '2023-2024', instructor: 'Dr. Brown' },
+                            { id: '5', code: 'MATH102', name: 'Calculus II', creditHours: 4, grade: 'B', gradePoint: 3.0, semester: 2, academicYear: '2023-2024', instructor: 'Prof. Davis' },
+                            { id: '6', code: 'PHYS101', name: 'Physics I', creditHours: 4, grade: 'B+', gradePoint: 3.3, semester: 2, academicYear: '2023-2024', instructor: 'Dr. Miller' },
+                        ],
+                        semesterGPA: 3.43,
+                        totalCredits: 11,
+                        earnedCredits: 11,
+                        attemptedCredits: 11
+                    }
+                ],
+                cumulativeGPA: 3.55,
+                totalCreditsEarned: 21,
+                totalCreditsAttempted: 21,
+                academicStanding: 'Good Standing',
+                issueDate: new Date().toISOString(),
+                transcriptId: `TR-${Date.now().toString().slice(-8)}`,
+                isOfficial: false,
+                isSample: true
+            };
+            
+            setTranscript(sampleTranscript);
+            setError(null);
+        }
+
+        fetchData();
+    }, [user?.fullName, user?.studentId, user?.program, user?.department, user?.admissionYear]);
+
+    // Calculate statistics
+    const totalSemesters = transcript?.semesters.length || 0;
+    const displayedSemesters = showAllSemesters 
+        ? transcript?.semesters || []
+        : transcript?.semesters.slice(currentPage, currentPage + 2) || [];
+
+    const totalPages = Math.ceil((totalSemesters || 0) / 2);
+
+    async function downloadPDF() {
+        setDownloadLoading(true);
+        try {
+            const response = await fetch('/api/students/transcript', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                if (data.downloadUrl && data.downloadUrl !== '#') {
+                    window.open(data.downloadUrl, '_blank');
+                } else {
+                    // Fallback to print if no download URL
+                    window.print();
+                }
+            } else {
+                // Fallback to print on error
+                window.print();
+            }
+        } catch (err) {
+            console.error('Error downloading PDF:', err);
+            // Fallback to print
+            window.print();
+        } finally {
+            setDownloadLoading(false);
+        }
     }
-
-    const gpaStatus = getGPAStatus(cumulativeGPA);
 
     function printPDF() {
         window.print();
@@ -139,192 +323,388 @@ export default function TranscriptLetterPage() {
         );
     }
 
+    const gpaStatus = transcript ? getGPAStatus(transcript.cumulativeGPA) : getGPAStatus(0);
+
     return (
         <DashboardLayout loading={false} user={user}>
-            <div className="max-w-6xl mx-auto space-y-6 print:max-w-none print:mx-0">
-                {/* Header Actions */}
+            <div className="space-y-8 max-w-7xl mx-auto">
+                {/* Header */}
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 print:hidden">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Academic Transcript</h1>
                         <p className="text-gray-600 mt-2">Official record of your academic performance</p>
                     </div>
-                    <div className="flex gap-3">
-                        <button
-                            onClick={printPDF}
-                            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-medium transition-all duration-200 shadow-lg hover:shadow-xl"
-                        >
-                            <Printer size={20} />
-                            Print Transcript
-                        </button>
-                        <button className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 px-6 py-3 rounded-xl hover:bg-gray-50 font-medium transition-all duration-200">
-                            <Download size={20} />
-                            Download PDF
-                        </button>
-                    </div>
+                    {!loading && transcript && (
+                        <div className="flex gap-3">
+                            <button
+                                onClick={printPDF}
+                                className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-medium transition-all duration-200 shadow-lg hover:shadow-xl"
+                            >
+                                <Printer size={20} />
+                                Print Transcript
+                            </button>
+                            <button
+                                onClick={downloadPDF}
+                                disabled={downloadLoading}
+                                className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 px-6 py-3 rounded-xl hover:bg-gray-50 font-medium transition-all duration-200 disabled:opacity-50"
+                            >
+                                {downloadLoading ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                                        Downloading...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Download size={20} />
+                                        Download PDF
+                                    </>
+                                )}
+                            </button>
+                        </div>
+                    )}
                 </div>
+
+                {/* Error Message */}
+                {error && !loading && (
+                    <div className="bg-red-50 border border-red-200 rounded-xl p-4 print:hidden">
+                        <p className="text-red-700 font-medium">{error}</p>
+                    </div>
+                )}
+
+                {/* Sample Data Warning */}
+                {isSampleData && transcript && !error && (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 print:hidden">
+                        <div className="flex items-start gap-3">
+                            <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />
+                            <div>
+                                <p className="text-yellow-800 font-medium">Sample Transcript Data</p>
+                                <p className="text-yellow-700 text-sm mt-1">
+                                    This is a sample transcript for demonstration purposes. Your actual transcript will be available once you complete courses and grades are posted.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Summary Cards */}
+                {!loading && transcript && (
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-6 print:hidden">
+                        <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <Award className="w-6 h-6 text-indigo-200" />
+                                <div className="text-indigo-200 text-sm font-medium">Cumulative GPA</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{transcript.cumulativeGPA.toFixed(2)}</div>
+                            <div className="text-indigo-200 text-sm">Overall Performance</div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <GraduationCap className="w-6 h-6 text-green-200" />
+                                <div className="text-green-200 text-sm font-medium">Credits Earned</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{transcript.totalCreditsEarned}</div>
+                            <div className="text-green-200 text-sm">Completed Courses</div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <BookOpen className="w-6 h-6 text-blue-200" />
+                                <div className="text-blue-200 text-sm font-medium">Semesters</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{totalSemesters}</div>
+                            <div className="text-blue-200 text-sm">Academic Terms</div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <BarChart3 className="w-6 h-6 text-amber-200" />
+                                <div className="text-amber-200 text-sm font-medium">Completion Rate</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">
+                                {transcript.totalCreditsAttempted > 0 
+                                    ? Math.round((transcript.totalCreditsEarned / transcript.totalCreditsAttempted) * 100)
+                                    : 0}%
+                            </div>
+                            <div className="text-amber-200 text-sm">Credits Successfully Completed</div>
+                        </div>
+
+                        <div className={`${gpaStatus.bg} rounded-2xl p-6 border ${gpaStatus.color.replace('text-', 'border-')} shadow-lg`}>
+                            <div className="flex items-center justify-between mb-3">
+                                <Award className={`w-6 h-6 ${gpaStatus.color}`} />
+                                <div className={`text-sm font-medium ${gpaStatus.color}`}>Academic Standing</div>
+                            </div>
+                            <div className={`text-3xl font-bold mb-1 ${gpaStatus.color}`}>{gpaStatus.text}</div>
+                            <div className={`text-sm ${gpaStatus.color}`}>Current Status</div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Transcript Document */}
-                <div className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden print:shadow-none print:rounded-none print:border-0">
-                    {/* University Header */}
-                    <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-8 text-white print:bg-indigo-600 print:p-6">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-6">
-                                <div className="w-20 h-20 relative bg-white rounded-xl p-2 print:w-16 print:h-16">
-                                    <Image
-                                        src="/favicon.ico"
-                                        alt="University Logo"
-                                        fill
-                                        sizes="80px"
-                                        className="object-contain"
-                                    />
-                                </div>
-                                <div>
-                                    <h1 className="text-3xl font-bold print:text-2xl">University of Hargeisa</h1>
-                                    <p className="text-indigo-200 text-lg print:text-sm">Quality Education for National Development</p>
-                                </div>
-                            </div>
-                            <div className="text-right print:text-sm">
-                                <p className="text-indigo-200">Official Academic Transcript</p>
-                                <p className="font-semibold">Document No: TR-{Date.now().toString().slice(-8)}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Student Information */}
-                    <div className="p-8 print:p-6 border-b border-gray-200">
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-3">
-                                    <User className="w-5 h-5 text-gray-400" />
+                {!loading && transcript && (
+                    <div className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden print:shadow-none print:rounded-none print:border-0">
+                        {/* University Header */}
+                        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-8 text-white print:bg-indigo-600 print:p-6">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-6">
+                                    <div className="w-20 h-20 relative bg-white rounded-xl p-2 print:w-16 print:h-16">
+                                        <div className="w-full h-full bg-white flex items-center justify-center">
+                                            <FileText className="w-12 h-12 text-indigo-600" />
+                                        </div>
+                                    </div>
                                     <div>
-                                        <div className="text-sm text-gray-500">Student Name</div>
-                                        <div className="font-semibold text-gray-900 text-lg">{user?.fullName || "Zaki Omer"}</div>
+                                        <h1 className="text-3xl font-bold print:text-2xl">University of Hargeisa</h1>
+                                        <p className="text-indigo-200 text-lg print:text-sm">Quality Education for National Development</p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-3">
-                                    <Shield className="w-5 h-5 text-gray-400" />
-                                    <div>
-                                        <div className="text-sm text-gray-500">Student ID</div>
-                                        <div className="font-semibold text-gray-900">2025-123456</div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <BookOpen className="w-5 h-5 text-gray-400" />
-                                    <div>
-                                        <div className="text-sm text-gray-500">Program</div>
-                                        <div className="font-semibold text-gray-900">Bachelor of Computer Science</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-3">
-                                    <Calendar className="w-5 h-5 text-gray-400" />
-                                    <div>
-                                        <div className="text-sm text-gray-500">Date of Issue</div>
-                                        <div className="font-semibold text-gray-900">{new Date().toLocaleDateString('en-US', { 
-                                            year: 'numeric', 
-                                            month: 'long', 
-                                            day: 'numeric' 
-                                        })}</div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <Award className="w-5 h-5 text-gray-400" />
-                                    <div>
-                                        <div className="text-sm text-gray-500">Academic Year</div>
-                                        <div className="font-semibold text-gray-900">2024-2025</div>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <BookOpen className="w-5 h-5 text-gray-400" />
-                                    <div>
-                                        <div className="text-sm text-gray-500">Current Semester</div>
-                                        <div className="font-semibold text-gray-900">6 of 8</div>
-                                    </div>
+                                <div className="text-right print:text-sm">
+                                    <p className="text-indigo-200">Academic Transcript</p>
+                                    <p className="font-semibold">Document No: {transcript.transcriptId}</p>
+                                    {isSampleData && (
+                                        <p className="text-indigo-200 text-sm italic">(Sample Data)</p>
+                                    )}
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Academic Summary */}
-                    <div className="p-8 print:p-6 bg-gray-50 border-b border-gray-200">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <div className="text-center">
-                                <div className="text-3xl font-bold text-indigo-600">{cumulativeGPA.toFixed(2)}</div>
-                                <div className="text-sm text-gray-600">Cumulative GPA</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-3xl font-bold text-green-600">{totalCredits}</div>
-                                <div className="text-sm text-gray-600">Total Credits</div>
-                            </div>
-                            <div className="text-center">
-                                <div className={`text-lg font-bold ${gpaStatus.color}`}>{gpaStatus.text}</div>
-                                <div className="text-sm text-gray-600">Academic Standing</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Semester Transcripts */}
-                    <div className="p-8 print:p-6">
-                        {transcriptData.map(({ semester, courses, semesterGPA, totalCredits }) => (
-                            <div key={semester} className="mb-12 last:mb-0 print:mb-8">
-                                <div className="flex items-center justify-between mb-6 print:mb-4">
-                                    <h2 className="text-2xl font-bold text-gray-900 print:text-xl">
-                                        Semester {semester}
-                                    </h2>
-                                    <div className="flex items-center gap-4 text-sm text-gray-600">
-                                        <span>GPA: <strong className="text-gray-900">{semesterGPA.toFixed(2)}</strong></span>
-                                        <span>Credits: <strong className="text-gray-900">{totalCredits}</strong></span>
+                        {/* Student Information */}
+                        <div className="p-8 print:p-6 border-b border-gray-200">
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-3">
+                                        <User className="w-5 h-5 text-gray-400" />
+                                        <div>
+                                            <div className="text-sm text-gray-500">Student Name</div>
+                                            <div className="font-semibold text-gray-900 text-lg">{transcript.studentName}</div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <Shield className="w-5 h-5 text-gray-400" />
+                                        <div>
+                                            <div className="text-sm text-gray-500">Student ID</div>
+                                            <div className="font-semibold text-gray-900">{transcript.studentIdNumber}</div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <BookOpen className="w-5 h-5 text-gray-400" />
+                                        <div>
+                                            <div className="text-sm text-gray-500">Program</div>
+                                            <div className="font-semibold text-gray-900">{transcript.program}</div>
+                                        </div>
                                     </div>
                                 </div>
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-3">
+                                        <Calendar className="w-5 h-5 text-gray-400" />
+                                        <div>
+                                            <div className="text-sm text-gray-500">Date of Issue</div>
+                                            <div className="font-semibold text-gray-900">
+                                                {new Date(transcript.issueDate).toLocaleDateString('en-US', { 
+                                                    year: 'numeric', 
+                                                    month: 'long', 
+                                                    day: 'numeric' 
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <Award className="w-5 h-5 text-gray-400" />
+                                        <div>
+                                            <div className="text-sm text-gray-500">Admission Year</div>
+                                            <div className="font-semibold text-gray-900">{transcript.admissionYear}</div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <GraduationCap className="w-5 h-5 text-gray-400" />
+                                        <div>
+                                            <div className="text-sm text-gray-500">Department</div>
+                                            <div className="font-semibold text-gray-900">{transcript.department}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-                                <div className="overflow-x-auto">
-                                    <table className="w-full border-collapse border border-gray-300 text-sm print:text-xs">
-                                        <thead>
-                                            <tr className="bg-indigo-50 print:bg-gray-100">
-                                                <th className="border border-gray-300 px-4 py-3 text-left font-semibold text-gray-900">Course Code</th>
-                                                <th className="border border-gray-300 px-4 py-3 text-left font-semibold text-gray-900">Course Name</th>
-                                                <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Credits</th>
-                                                <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Grade</th>
-                                                <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Grade Points</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {courses.map(({ code, name, creditHours, grade, gradePoint }) => (
-                                                <tr key={code} className="hover:bg-gray-50 print:hover:bg-transparent">
-                                                    <td className="border border-gray-300 px-4 py-3 font-mono">{code}</td>
-                                                    <td className="border border-gray-300 px-4 py-3">{name}</td>
-                                                    <td className="border border-gray-300 px-4 py-3 text-center">{creditHours}</td>
-                                                    <td className="border border-gray-300 px-4 py-3 text-center">
-                                                        <GradeBadge grade={grade} />
-                                                    </td>
-                                                    <td className="border border-gray-300 px-4 py-3 text-center font-mono">
-                                                        {gradePoint.toFixed(2)}
-                                                    </td>
+                        {/* Academic Summary */}
+                        <div className="p-8 print:p-6 bg-gray-50 border-b border-gray-200">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                                <div className="text-center">
+                                    <div className="text-3xl font-bold text-indigo-600">{transcript.cumulativeGPA.toFixed(2)}</div>
+                                    <div className="text-sm text-gray-600">Cumulative GPA</div>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-3xl font-bold text-green-600">{transcript.totalCreditsEarned}</div>
+                                    <div className="text-sm text-gray-600">Total Credits Earned</div>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-3xl font-bold text-blue-600">{transcript.totalCreditsAttempted}</div>
+                                    <div className="text-sm text-gray-600">Total Credits Attempted</div>
+                                </div>
+                                <div className="text-center">
+                                    <div className={`text-lg font-bold ${gpaStatus.color}`}>{gpaStatus.text}</div>
+                                    <div className="text-sm text-gray-600">Academic Standing</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Semester Transcripts */}
+                        <div className="p-8 print:p-6">
+                            {displayedSemesters.map((semesterRecord) => (
+                                <div key={`${semesterRecord.semester}-${semesterRecord.academicYear}`} className="mb-12 last:mb-0 print:mb-8">
+                                    <div className="flex items-center justify-between mb-6 print:mb-4">
+                                        <h2 className="text-2xl font-bold text-gray-900 print:text-xl">
+                                            Semester {semesterRecord.semester} - {semesterRecord.academicYear}
+                                        </h2>
+                                        <div className="flex items-center gap-4 text-sm text-gray-600">
+                                            <span>GPA: <strong className="text-gray-900">{semesterRecord.semesterGPA.toFixed(2)}</strong></span>
+                                            <span>Credits Earned: <strong className="text-gray-900">{semesterRecord.earnedCredits}</strong></span>
+                                            <span>Credits Attempted: <strong className="text-gray-900">{semesterRecord.attemptedCredits}</strong></span>
+                                        </div>
+                                    </div>
+
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full border-collapse border border-gray-300 text-sm print:text-xs">
+                                            <thead>
+                                                <tr className="bg-indigo-50 print:bg-gray-100">
+                                                    <th className="border border-gray-300 px-4 py-3 text-left font-semibold text-gray-900">Course Code</th>
+                                                    <th className="border border-gray-300 px-4 py-3 text-left font-semibold text-gray-900">Course Name</th>
+                                                    <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Credits</th>
+                                                    <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Grade</th>
+                                                    <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Grade Points</th>
+                                                    {semesterRecord.courses.some(c => c.instructor) && (
+                                                        <th className="border border-gray-300 px-4 py-3 text-center font-semibold text-gray-900">Instructor</th>
+                                                    )}
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                            </thead>
+                                            <tbody>
+                                                {semesterRecord.courses.map((course) => (
+                                                    <tr key={course.id} className="hover:bg-gray-50 print:hover:bg-transparent">
+                                                        <td className="border border-gray-300 px-4 py-3 font-mono">{course.code}</td>
+                                                        <td className="border border-gray-300 px-4 py-3">{course.name}</td>
+                                                        <td className="border border-gray-300 px-4 py-3 text-center">{course.creditHours}</td>
+                                                        <td className="border border-gray-300 px-4 py-3 text-center">
+                                                            <GradeBadge grade={course.grade} />
+                                                        </td>
+                                                        <td className="border border-gray-300 px-4 py-3 text-center font-mono">
+                                                            {course.gradePoint.toFixed(2)}
+                                                        </td>
+                                                        {semesterRecord.courses.some(c => c.instructor) && (
+                                                            <td className="border border-gray-300 px-4 py-3 text-center text-sm">
+                                                                {course.instructor || '-'}
+                                                            </td>
+                                                        )}
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
+                            ))}
 
-                    {/* Footer */}
-                    <div className="bg-gray-50 p-8 print:p-6 border-t border-gray-200">
-                        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                            <div className="text-sm text-gray-600">
-                                <p>This is an official document issued by the University of Hargeisa.</p>
-                                <p>Any alteration invalidates this transcript.</p>
-                            </div>
-                            <div className="text-right text-sm text-gray-600">
-                                <p>Registrar&apos;s Office</p>
-                                <p>University of Hargeisa</p>
-                                <p>Hargeisa, Somaliland</p>
+                            {/* Pagination for semesters */}
+                            {!showAllSemesters && totalPages > 1 && (
+                                <div className="flex items-center justify-between mt-8 print:hidden">
+                                    <div className="text-sm text-gray-600">
+                                        Showing semesters {currentPage + 1}-{Math.min(currentPage + 2, totalSemesters)} of {totalSemesters}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            disabled={currentPage === 0}
+                                            onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
+                                            className={`p-2 rounded-lg border transition-all duration-200 ${currentPage === 0
+                                                ? "text-gray-400 border-gray-300 cursor-not-allowed"
+                                                : "text-gray-600 border-gray-300 hover:bg-gray-100 hover:border-gray-400"
+                                                }`}
+                                        >
+                                            <ChevronLeft className="w-4 h-4" />
+                                        </button>
+                                        
+                                        <div className="flex items-center gap-1">
+                                            {Array.from({ length: Math.min(3, totalPages) }, (_, i) => {
+                                                let pageNum;
+                                                if (totalPages <= 3) {
+                                                    pageNum = i;
+                                                } else if (currentPage === 0) {
+                                                    pageNum = i;
+                                                } else if (currentPage === totalPages - 1) {
+                                                    pageNum = totalPages - 3 + i;
+                                                } else {
+                                                    pageNum = currentPage - 1 + i;
+                                                }
+
+                                                return (
+                                                    <button
+                                                        key={pageNum}
+                                                        onClick={() => setCurrentPage(pageNum)}
+                                                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-all duration-200 ${currentPage === pageNum
+                                                            ? "bg-indigo-600 text-white border border-indigo-600"
+                                                            : "text-gray-600 border border-gray-300 hover:bg-gray-100"
+                                                            }`}
+                                                    >
+                                                        {pageNum + 1}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <button
+                                            disabled={currentPage >= totalPages - 1}
+                                            onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))}
+                                            className={`p-2 rounded-lg border transition-all duration-200 ${currentPage >= totalPages - 1
+                                                ? "text-gray-400 border-gray-300 cursor-not-allowed"
+                                                : "text-gray-600 border-gray-300 hover:bg-gray-100 hover:border-gray-400"
+                                                }`}
+                                        >
+                                            <ChevronRight className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Show All Semesters Button */}
+                            {!showAllSemesters && totalSemesters > 2 && (
+                                <div className="text-center mt-8 print:hidden">
+                                    <button
+                                        onClick={() => setShowAllSemesters(true)}
+                                        className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 font-medium"
+                                    >
+                                        Show All {totalSemesters} Semesters
+                                        <ChevronRight className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="bg-gray-50 p-8 print:p-6 border-t border-gray-200">
+                            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                                <div className="text-sm text-gray-600">
+                                    <p>This is an {transcript.isOfficial ? "official" : "unofficial"} document issued by the University of Hargeisa.</p>
+                                    {isSampleData && (
+                                        <p className="italic">This document contains sample data for demonstration purposes.</p>
+                                    )}
+                                    <p>Any alteration invalidates this transcript.</p>
+                                </div>
+                                <div className="text-right text-sm text-gray-600">
+                                    <p>Registrar&apos;s Office</p>
+                                    <p>University of Hargeisa</p>
+                                    <p>Hargeisa, Somaliland</p>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                )}
+
+                {/* No Transcript Message */}
+                {!loading && !transcript && !error && !isSampleData && (
+                    <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 text-center">
+                        <FileText className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                        <h3 className="text-xl font-semibold text-gray-900 mb-2">No Transcript Available</h3>
+                        <p className="text-gray-600 mb-6">
+                            Your academic transcript is not available yet. This could be because you haven&apos;t completed any courses or your grades are still being processed.
+                        </p>
+                    </div>
+                )}
 
                 {/* Support Section */}
                 <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 print:hidden">

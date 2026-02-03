@@ -1,680 +1,482 @@
+// app/dashboard/student/analytics/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/leader/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  TrendingUp,
-  BookOpen,
-  Calendar,
-  Target,
-  Award,
-  Clock,
-  BarChart3,
-  Download,
-  Filter,
-  Eye,
-  Users,
-  Star,
-  CheckCircle2,
-  AlertTriangle
-} from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle, TrendingUp, BookOpen, Award, Calendar, BarChart3, Eye, EyeOff, ArrowRight } from "lucide-react";
+import Link from "next/link";
 
 interface CourseProgress {
-  id: string;
-  code: string;
-  name: string;
-  creditHours: number;
-  semester: number;
-  instructor: string;
-  status: "in-progress" | "completed" | "upcoming";
-  grades: {
-    final: number;
-    midterm: number;
-    assignment: number;
-    project: number;
-    quiz: number;
-  };
-  attendance: number;
-  completion: number;
-  nextDeadline?: string;
+    id: string;
+    code: string;
+    name: string;
+    creditHours: number;
+    semester: number;
+    instructor?: string;
+    grades: {
+        final: number;
+        midterm: number;
+        assignment: number;
+        project: number;
+    };
 }
 
-const dummyCourses: CourseProgress[] = [
-  {
-    id: "course-uuid-1",
-    code: "CS101",
-    name: "Computer Science 101",
-    creditHours: 3,
-    semester: 1,
-    instructor: "Dr. Sarah Johnson",
-    status: "completed",
-    grades: { final: 90, midterm: 88, assignment: 95, project: 92, quiz: 89 },
-    attendance: 96,
-    completion: 100
-  },
-  {
-    id: "course-uuid-2",
-    code: "MATH201",
-    name: "Advanced Mathematics",
-    creditHours: 4,
-    semester: 1,
-    instructor: "Prof. Michael Chen",
-    status: "completed",
-    grades: { final: 85, midterm: 80, assignment: 90, project: 87, quiz: 82 },
-    attendance: 92,
-    completion: 100
-  },
-  {
-    id: "course-uuid-3",
-    code: "ENG102",
-    name: "English Literature",
-    creditHours: 2,
-    semester: 2,
-    instructor: "Dr. Emily Wilson",
-    status: "in-progress",
-    grades: { final: 78, midterm: 75, assignment: 80, project: 79, quiz: 76 },
-    attendance: 88,
-    completion: 65,
-    nextDeadline: "2025-03-15"
-  },
-  {
-    id: "course-uuid-4",
-    code: "HIST210",
-    name: "World History",
-    creditHours: 3,
-    semester: 2,
-    instructor: "Prof. Robert Brown",
-    status: "in-progress",
-    grades: { final: 85, midterm: 83, assignment: 88, project: 84, quiz: 86 },
-    attendance: 94,
-    completion: 70,
-    nextDeadline: "2025-03-20"
-  },
-  {
-    id: "course-uuid-5",
-    code: "PHY301",
-    name: "Physics Laboratory",
-    creditHours: 2,
-    semester: 2,
-    instructor: "Dr. Lisa Zhang",
-    status: "in-progress",
-    grades: { final: 0, midterm: 82, assignment: 85, project: 0, quiz: 88 },
-    attendance: 90,
-    completion: 45,
-    nextDeadline: "2025-02-28"
-  },
-  {
-    id: "course-uuid-6",
-    code: "CS301",
-    name: "Data Structures",
-    creditHours: 4,
-    semester: 3,
-    instructor: "Prof. David Kim",
-    status: "upcoming",
-    grades: { final: 0, midterm: 0, assignment: 0, project: 0, quiz: 0 },
-    attendance: 0,
-    completion: 0
-  }
-];
+interface UserData {
+    fullName: string;
+    role: string;
+    profilePicture?: string;
+    id: string;
+}
+
+interface ProgressResponse {
+    courses: CourseProgress[];
+    total: number;
+    gpa: number;
+    totalCredits: number;
+    averageGrade: number;
+    semesters: number[];
+    error?: string;
+}
 
 function gradeToGPA(grade: number) {
-  if (grade >= 90) return 4.0;
-  if (grade >= 80) return 3.0;
-  if (grade >= 70) return 2.0;
-  if (grade >= 60) return 1.0;
-  return 0;
+    if (grade >= 90) return 4.0;
+    if (grade >= 80) return 3.0;
+    if (grade >= 70) return 2.0;
+    if (grade >= 60) return 1.0;
+    return 0;
 }
 
 function getGradeColor(grade: number) {
-  if (grade >= 90) return "text-green-600";
-  if (grade >= 80) return "text-blue-600";
-  if (grade >= 70) return "text-yellow-600";
-  return "text-red-600";
+    if (grade >= 90) return "text-green-600";
+    if (grade >= 80) return "text-blue-600";
+    if (grade >= 70) return "text-yellow-600";
+    if (grade >= 60) return "text-orange-600";
+    return "text-red-600";
 }
 
-function getStatusColor(status: CourseProgress["status"]) {
-  switch (status) {
-    case "completed": return "bg-green-100 text-green-800";
-    case "in-progress": return "bg-blue-100 text-blue-800";
-    case "upcoming": return "bg-gray-100 text-gray-800";
-    default: return "bg-gray-100 text-gray-800";
-  }
+function getGradeBadgeColor(grade: number) {
+    if (grade >= 90) return "bg-green-100 text-green-800 border-green-200";
+    if (grade >= 80) return "bg-blue-100 text-blue-800 border-blue-200";
+    if (grade >= 70) return "bg-yellow-100 text-yellow-800 border-yellow-200";
+    if (grade >= 60) return "bg-orange-100 text-orange-800 border-orange-200";
+    return "bg-red-100 text-red-800 border-red-200";
 }
 
-function getStatusIcon(status: CourseProgress["status"]) {
-  switch (status) {
-    case "completed": return <CheckCircle2 className="h-4 w-4" />;
-    case "in-progress": return <Clock className="h-4 w-4" />;
-    case "upcoming": return <Calendar className="h-4 w-4" />;
-    default: return <Clock className="h-4 w-4" />;
-  }
-}
+export default function AnalyticsPage() {
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
+    const [courses, setCourses] = useState<CourseProgress[]>([]);
+    const [totalCourses, setTotalCourses] = useState(0);
+    const [gpa, setGpa] = useState(0);
+    const [totalCredits, setTotalCredits] = useState(0);
+    const [averageGrade, setAverageGrade] = useState(0);
+    const [semesters, setSemesters] = useState<number[]>([]);
 
-export default function ProgressPage() {
-  const [loading, setLoading] = useState(true);
-  const [courses, setCourses] = useState<CourseProgress[]>([]);
-  const [selectedSemester, setSelectedSemester] = useState<number | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
-  const [activeTab, setActiveTab] = useState("overview");
+    const [selectedSemester, setSelectedSemester] = useState<number | "all">("all");
+    const [showAllGrades, setShowAllGrades] = useState(false);
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) setUser(JSON.parse(storedUser));
+    const [visibleMarks, setVisibleMarks] = useState<Record<
+        string,
+        { final: boolean; midterm: boolean; assignment: boolean; project: boolean }
+    >>({});
 
-    setTimeout(() => {
-      setCourses(dummyCourses);
-      setLoading(false);
-    }, 1200);
-  }, []);
+    useEffect(() => {
+        async function fetchProgressData() {
+            try {
+                setLoading(true);
+                setError(null);
 
-  const filteredCourses = courses.filter(course => {
-    const matchesSemester = selectedSemester === "all" || course.semester === selectedSemester;
-    const matchesStatus = statusFilter === "all" || course.status === statusFilter;
-    return matchesSemester && matchesStatus;
-  });
+                // Get user from localStorage for UI display
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    const parsedUser = JSON.parse(storedUser) as UserData;
+                    setUser(parsedUser);
+                    
+                    if (parsedUser.role !== 'leader') {
+                        setError("Academic analytics is only available for leaders");
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    setError("Please log in to view your academic analytics");
+                    setLoading(false);
+                    return;
+                }
 
-  const completedCourses = courses.filter(c => c.status === "completed");
-  const inProgressCourses = courses.filter(c => c.status === "in-progress");
+                console.log('Fetching academic analytics data from API...');
+                
+                // Fetch analytics data
+                const response = await fetch('/api/leader/analytics', {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
 
-  // Calculate overall statistics
-  const totalCredits = completedCourses.reduce((sum, c) => sum + c.creditHours, 0);
-  const totalGradePoints = completedCourses.reduce((sum, c) => {
-    const avgGrade = Object.values(c.grades).reduce((a, b) => a + b, 0) / Object.values(c.grades).filter(g => g > 0).length;
-    return sum + gradeToGPA(avgGrade) * c.creditHours;
-  }, 0);
-  const gpa = totalCredits ? totalGradePoints / totalCredits : 0;
+                console.log('API Response status:', response.status, response.statusText);
 
-  const overallAverage = completedCourses.length > 0
-    ? completedCourses.reduce((sum, c) => {
-      const avgGrade = Object.values(c.grades).reduce((a, b) => a + b, 0) / Object.values(c.grades).filter(g => g > 0).length;
-      return sum + avgGrade;
-    }, 0) / completedCourses.length
-    : 0;
+                if (response.ok) {
+                    const data = await response.json() as ProgressResponse;
+                    console.log('Analytics data received successfully');
+                    
+                    setCourses(data.courses || []);
+                    setTotalCourses(data.total || 0);
+                    setGpa(data.gpa || 0);
+                    setTotalCredits(data.totalCredits || 0);
+                    setAverageGrade(data.averageGrade || 0);
+                    setSemesters(data.semesters || []);
+                    setError(null);
+                    
+                    console.log(`Loaded ${data.courses?.length || 0} courses`);
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
 
-  const overallAttendance = inProgressCourses.length > 0
-    ? inProgressCourses.reduce((sum, c) => sum + c.attendance, 0) / inProgressCourses.length
-    : 0;
+                    console.error('API Error details:', errorText);
 
-  const semesters = Array.from(new Set(courses.map(c => c.semester))).sort((a, b) => a - b);
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        throw new Error('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        throw new Error('Access denied. Academic analytics is only available for students.');
+                    } else if (response.status === 404) {
+                        setCourses([]);
+                        setTotalCourses(0);
+                        setGpa(0);
+                        setTotalCredits(0);
+                        setAverageGrade(0);
+                        setSemesters([]);
+                        setError("No academic analytics data found for your account.");
+                        return;
+                    } else if (response.status === 500) {
+                        throw new Error(`Server error: ${errorText}`);
+                    } else {
+                        throw new Error(`Failed to load academic analytics: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching academic analytics:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load academic analytics data";
+                setError(errorMessage);
+                setCourses([]);
+                setTotalCourses(0);
+                setGpa(0);
+                setTotalCredits(0);
+                setAverageGrade(0);
+                setSemesters([]);
+            } finally {
+                setLoading(false);
+            }
+        }
 
-  if (loading) {
+        fetchProgressData();
+    }, []);
+
+    const filteredCourses =
+        selectedSemester === "all"
+            ? courses
+            : courses.filter((course) => course.semester === selectedSemester);
+
+    function toggleMark(courseId: string, mark: keyof CourseProgress["grades"]) {
+        setVisibleMarks((prev) => ({
+            ...prev,
+            [courseId]: {
+                final: prev[courseId]?.final || false,
+                midterm: prev[courseId]?.midterm || false,
+                assignment: prev[courseId]?.assignment || false,
+                project: prev[courseId]?.project || false,
+                [mark]: !prev[courseId]?.[mark],
+            },
+        }));
+    }
+
+    function toggleAllMarks(courseId: string) {
+        const currentState = visibleMarks[courseId];
+        const allVisible = currentState?.final && currentState?.midterm && currentState?.assignment && currentState?.project;
+        
+        setVisibleMarks((prev) => ({
+            ...prev,
+            [courseId]: {
+                final: !allVisible,
+                midterm: !allVisible,
+                assignment: !allVisible,
+                project: !allVisible,
+            },
+        }));
+    }
+
     return (
-      <DashboardLayout user={user} loading={true}>
-        <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <div>
-              <div className="h-8 w-64 bg-gray-200 rounded animate-pulse mb-2"></div>
-              <div className="h-4 w-96 bg-gray-200 rounded animate-pulse"></div>
-            </div>
-            <div className="h-10 w-32 bg-gray-200 rounded animate-pulse"></div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-32 bg-gray-200 rounded-xl animate-pulse"></div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-64 bg-gray-200 rounded-xl animate-pulse"></div>
-            ))}
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
-  return (
-    <DashboardLayout user={user} loading={false}>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Academic Progress</h1>
-            <p className="text-gray-600 mt-1">Track your course performance and achievements</p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" className="flex items-center gap-2">
-              <Download className="h-4 w-4" />
-              Export Report
-            </Button>
-          </div>
-        </div>
-
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="courses">Courses</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-          </TabsList>
-
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            {/* Key Metrics */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Current GPA</CardTitle>
-                  <Award className="h-4 w-4 text-blue-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold">{gpa.toFixed(2)}</div>
-                  <p className="text-xs text-gray-600">
-                    {completedCourses.length} completed courses
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Average Grade</CardTitle>
-                  <TrendingUp className="h-4 w-4 text-green-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold">{overallAverage.toFixed(1)}%</div>
-                  <p className="text-xs text-gray-600">Overall performance</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Attendance</CardTitle>
-                  <Users className="h-4 w-4 text-purple-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold">{overallAttendance.toFixed(1)}%</div>
-                  <p className="text-xs text-gray-600">Current semester</p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Credits</CardTitle>
-                  <BookOpen className="h-4 w-4 text-orange-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-bold">{totalCredits}</div>
-                  <p className="text-xs text-gray-600">Completed hours</p>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Progress Overview */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Course Progress</CardTitle>
-                  <CardDescription>Current semester completion status</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {inProgressCourses.map(course => (
-                      <div key={course.id} className="space-y-2">
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="font-medium">{course.code}</span>
-                          <span>{course.completion}%</span>
-                        </div>
-                        <Progress value={course.completion} className={
-                          course.completion >= 80 ? "bg-green-600" :
-                            course.completion >= 60 ? "bg-yellow-600" : "bg-red-600"
-                        } />
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Performance Trends</CardTitle>
-                  <CardDescription>Grade distribution across courses</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {completedCourses.slice(0, 4).map(course => {
-                      const avgGrade = Object.values(course.grades).reduce((a, b) => a + b, 0) / Object.values(course.grades).filter(g => g > 0).length;
-                      return (
-                        <div key={course.id} className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-3 h-3 rounded-full ${avgGrade >= 90 ? 'bg-green-500' :
-                                avgGrade >= 80 ? 'bg-blue-500' :
-                                  avgGrade >= 70 ? 'bg-yellow-500' : 'bg-red-500'
-                              }`} />
-                            <span className="text-sm font-medium">{course.code}</span>
-                          </div>
-                          <span className={`font-bold ${getGradeColor(avgGrade)}`}>
-                            {avgGrade.toFixed(1)}%
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Recent Achievements */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Achievements</CardTitle>
-                <CardDescription>Your latest academic accomplishments</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="flex items-center gap-3 p-3 border rounded-lg">
-                    <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-600">
-                      <Award className="h-5 w-5" />
-                    </div>
+        <DashboardLayout loading={loading} user={user}>
+            <div className="space-y-8 max-w-6xl mx-auto">
+                {/* Header */}
+                <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-gray-900">Honor Roll</p>
-                      <p className="text-sm text-gray-600">Semester 1, 2024</p>
+                        <h1 className="text-3xl font-bold text-gray-900">Academic Analytics</h1>
+                        <p className="text-gray-600 mt-1">Track your grades and academic performance across semesters</p>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-3 border rounded-lg">
-                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
-                      <Star className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-900">Perfect Attendance</p>
-                      <p className="text-sm text-gray-600">CS101 Course</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-3 border rounded-lg">
-                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center text-purple-600">
-                      <Target className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-900">Project Excellence</p>
-                      <p className="text-sm text-gray-600">MATH201 Project</p>
-                    </div>
-                  </div>
+                    <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 text-sm py-1 px-3">
+                        {totalCourses} Courses
+                    </Badge>
                 </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
 
-          {/* Courses Tab */}
-          <TabsContent value="courses" className="space-y-6">
-            {/* Filters */}
-            <Card>
-              <CardHeader>
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                  <div className="flex flex-col sm:flex-row gap-4 flex-1">
-                    <div className="flex items-center gap-2">
-                      <Filter className="h-4 w-4 text-gray-600" />
-                      <select
-                        value={selectedSemester}
-                        onChange={(e) => setSelectedSemester(e.target.value === "all" ? "all" : Number(e.target.value))}
-                        className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="all">All Semesters</option>
-                        {semesters.map(sem => (
-                          <option key={sem} value={sem}>Semester {sem}</option>
-                        ))}
-                      </select>
+                {error && (
+                    <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
+                        <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
+                        <div>
+                            <AlertTitle className="text-red-800">Note</AlertTitle>
+                            <AlertDescription className="text-red-700">{error}</AlertDescription>
+                        </div>
+                    </Alert>
+                )}
+
+                {/* Summary Cards */}
+                {!loading && courses.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <TrendingUp className="w-6 h-6 text-indigo-200" />
+                                <div className="text-indigo-200 text-sm font-medium">Current GPA</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{gpa.toFixed(2)}</div>
+                            <div className="text-indigo-200 text-sm">Cumulative</div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <BookOpen className="w-6 h-6 text-blue-200" />
+                                <div className="text-blue-200 text-sm font-medium">Credit Hours</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{totalCredits}</div>
+                            <div className="text-blue-200 text-sm">Total Enrolled</div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <Award className="w-6 h-6 text-green-200" />
+                                <div className="text-green-200 text-sm font-medium">Average Grade</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{averageGrade.toFixed(1)}%</div>
+                            <div className="text-green-200 text-sm">Current Semester</div>
+                        </div>
+
+                        <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg">
+                            <div className="flex items-center justify-between mb-3">
+                                <Calendar className="w-6 h-6 text-amber-200" />
+                                <div className="text-amber-200 text-sm font-medium">Semesters</div>
+                            </div>
+                            <div className="text-3xl font-bold mb-1">{semesters.length}</div>
+                            <div className="text-amber-200 text-sm">Completed</div>
+                        </div>
                     </div>
+                )}
 
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="all">All Status</option>
-                        <option value="completed">Completed</option>
-                        <option value="in-progress">In Progress</option>
-                        <option value="upcoming">Upcoming</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <span>{filteredCourses.length} courses</span>
-                  </div>
-                </div>
-              </CardHeader>
-            </Card>
-
-            {/* Courses Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {filteredCourses.map(course => {
-                const avgGrade = Object.values(course.grades).reduce((a, b) => a + b, 0) / Object.values(course.grades).filter(g => g > 0).length;
-
-                return (
-                  <Card key={course.id} className="hover:shadow-lg transition-shadow duration-200">
-                    <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <CardTitle className="text-xl">{course.code} - {course.name}</CardTitle>
-                          <CardDescription className="mt-1">{course.instructor}</CardDescription>
-                        </div>
-                        <Badge variant="secondary" className={getStatusColor(course.status)}>
-                          <span className="flex items-center gap-1">
-                            {getStatusIcon(course.status)}
-                            {course.status.replace('-', ' ')}
-                          </span>
-                        </Badge>
-                      </div>
-                    </CardHeader>
-
-                    <CardContent className="space-y-4">
-                      {/* Course Info */}
-                      <div className="grid grid-cols-3 gap-4 text-center">
-                        <div>
-                          <div className="text-lg font-bold text-gray-900">{course.creditHours}</div>
-                          <div className="text-xs text-gray-600">Credits</div>
-                        </div>
-                        <div>
-                          <div className="text-lg font-bold text-gray-900">Sem {course.semester}</div>
-                          <div className="text-xs text-gray-600">Semester</div>
-                        </div>
-                        <div>
-                          <div className={`text-lg font-bold ${getGradeColor(avgGrade)}`}>
-                            {avgGrade > 0 ? avgGrade.toFixed(1) + '%' : 'N/A'}
-                          </div>
-                          <div className="text-xs text-gray-600">Average</div>
-                        </div>
-                      </div>
-
-                      {/* Progress Bar */}
-                      {course.status === "in-progress" && (
-                        <div>
-                          <div className="flex justify-between items-center text-sm mb-2">
-                            <span>Course Completion</span>
-                            <span>{course.completion}%</span>
-                          </div>
-                          <Progress value={course.completion} className={
-                            course.completion >= 80 ? "bg-green-600" :
-                              course.completion >= 60 ? "bg-yellow-600" : "bg-red-600"
-                          } />
-                        </div>
-                      )}
-
-                      {/* Grades Breakdown */}
-                      {course.status !== "upcoming" && (
-                        <div>
-                          <div className="text-sm font-medium text-gray-700 mb-2">Grade Breakdown</div>
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                            {Object.entries(course.grades).map(([type, grade]) => (
-                              grade > 0 && (
-                                <div key={type} className="text-center">
-                                  <div className={`text-sm font-bold ${getGradeColor(grade)}`}>
-                                    {grade}%
-                                  </div>
-                                  <div className="text-xs text-gray-600 capitalize">
-                                    {type}
-                                  </div>
+                {/* Semester Filter */}
+                {!loading && courses.length > 0 && (
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+                            <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2">
+                                    <Calendar className="w-4 h-4 text-gray-400" />
+                                    <label className="font-medium text-gray-700">Filter by Semester:</label>
                                 </div>
-                              )
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Next Deadline */}
-                      {course.nextDeadline && (
-                        <div className="flex items-center justify-between text-sm text-gray-600 pt-2 border-t">
-                          <span>Next Deadline</span>
-                          <span>{new Date(course.nextDeadline).toLocaleDateString()}</span>
-                        </div>
-                      )}
-
-                      {/* Action Button */}
-                      <Button className="w-full" variant="outline">
-                        <Eye className="h-4 w-4 mr-2" />
-                        View Details
-                      </Button>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-
-            {filteredCourses.length === 0 && (
-              <Card>
-                <CardContent className="text-center py-12">
-                  <BookOpen className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No Courses Found</h3>
-                  <p className="text-gray-600">
-                    No courses match your current filters.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          {/* Analytics Tab */}
-          <TabsContent value="analytics">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Performance Analysis</CardTitle>
-                  <CardDescription>Grade distribution across assessment types</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {['final', 'midterm', 'assignment', 'project', 'quiz'].map(type => {
-                      // Type guard to ensure we're using valid grade types
-                      const gradeType = type as 'final' | 'midterm' | 'assignment' | 'project' | 'quiz';
-
-                      const relevantCourses = completedCourses.filter(c =>
-                        c.grades && c.grades[gradeType] > 0
-                      );
-
-                      const average = relevantCourses.length > 0
-                        ? relevantCourses.reduce((sum, c) => sum + (c.grades?.[gradeType] || 0), 0) / relevantCourses.length
-                        : 0;
-
-                      return (
-                        <div key={type} className="flex items-center justify-between">
-                          <span className="capitalize text-sm text-gray-700">{type}</span>
-                          <div className="flex items-center gap-3">
-                            <div className="w-24 bg-gray-200 rounded-full h-2">
-                              <div
-                                className={`h-2 rounded-full ${average >= 90 ? 'bg-green-500' :
-                                    average >= 80 ? 'bg-blue-500' :
-                                      average >= 70 ? 'bg-yellow-500' : 'bg-red-500'
-                                  }`}
-                                style={{ width: `${Math.min(average, 100)}%` }}
-                              />
+                                <select
+                                    value={selectedSemester}
+                                    onChange={(e) =>
+                                        setSelectedSemester(e.target.value === "all" ? "all" : Number(e.target.value))
+                                    }
+                                    className="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                                >
+                                    <option value="all">All Semesters</option>
+                                    {semesters.map((sem) => (
+                                        <option key={sem} value={sem}>
+                                            Semester {sem}
+                                        </option>
+                                    ))}
+                                </select>
+                                <Badge variant="secondary" className="bg-gray-100 text-gray-700">
+                                    {filteredCourses.length} courses
+                                </Badge>
                             </div>
-                            <span className={`text-sm font-bold ${average >= 90 ? 'text-green-600' :
-                                average >= 80 ? 'text-blue-600' :
-                                  average >= 70 ? 'text-yellow-600' : 'text-red-600'
-                              }`}>
-                              {average.toFixed(1)}%
-                            </span>
-                          </div>
+                            
+                            <button
+                                onClick={() => setShowAllGrades(!showAllGrades)}
+                                className="flex items-center gap-2 px-3 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-all duration-200"
+                            >
+                                {showAllGrades ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                {showAllGrades ? "Hide All Grades" : "Show All Grades"}
+                            </button>
                         </div>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
+                    </div>
+                )}
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Semester Comparison</CardTitle>
-                  <CardDescription>Performance across different semesters</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {semesters.map(semester => {
-                      const semesterCourses = courses.filter(c => c.semester === semester && c.status === "completed");
-                      const semesterAverage = semesterCourses.length > 0
-                        ? semesterCourses.reduce((sum, c) => {
-                          const avgGrade = Object.values(c.grades).reduce((a, b) => a + b, 0) / Object.values(c.grades).filter(g => g > 0).length;
-                          return sum + avgGrade;
-                        }, 0) / semesterCourses.length
-                        : 0;
-
-                      return (
-                        <div key={semester} className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-gray-700">Semester {semester}</span>
-                          <div className="flex items-center gap-3">
-                            <div className="w-24 bg-gray-200 rounded-full h-2">
-                              <div
-                                className={`h-2 rounded-full ${semesterAverage >= 90 ? 'bg-green-500' :
-                                    semesterAverage >= 80 ? 'bg-blue-500' :
-                                      semesterAverage >= 70 ? 'bg-yellow-500' : 'bg-red-500'
-                                  }`}
-                                style={{ width: `${semesterAverage}%` }}
-                              />
+                {/* Loading Skeleton */}
+                {loading ? (
+                    <div className="space-y-6">
+                        {[...Array(3)].map((_, i) => (
+                            <div key={i} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                <div className="flex items-start justify-between">
+                                    <div className="space-y-3 flex-1">
+                                        <Skeleton className="h-6 w-48" />
+                                        <Skeleton className="h-4 w-32" />
+                                        <Skeleton className="h-4 w-64" />
+                                    </div>
+                                    <Skeleton className="h-10 w-24 rounded-lg" />
+                                </div>
                             </div>
-                            <span className={`text-sm font-bold ${getGradeColor(semesterAverage)}`}>
-                              {semesterAverage.toFixed(1)}%
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                        ))}
+                    </div>
+                ) : courses.length === 0 ? (
+                    <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
+                        <BarChart3 className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Academic Analytics Data</h3>
+                        <p className="text-gray-600 max-w-md mx-auto">
+                            No academic analytics data found for your account.
+                        </p>
+                    </div>
+                ) : filteredCourses.length === 0 ? (
+                    <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
+                        <BarChart3 className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Course Data for Selected Semester</h3>
+                        <p className="text-gray-600 max-w-md mx-auto">
+                            {selectedSemester === "all" 
+                                ? "No course analytics data available."
+                                : `No courses found for Semester ${selectedSemester}.`
+                            }
+                        </p>
+                    </div>
+                ) : (
+                    <div className="space-y-6">
+                        {filteredCourses.map(({ id, code, name, creditHours, semester, instructor, grades }) => {
+                            const avgGrade = (grades.final + grades.midterm + grades.assignment + grades.project) / 4;
+                            const courseVisibleMarks = visibleMarks[id] || {};
+                            const hasVisibleMarks = Object.values(courseVisibleMarks).some(val => val);
+                            const allMarksVisible = Object.values(courseVisibleMarks).every(val => val);
 
-            {/* Recommendations */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Performance Recommendations</CardTitle>
-                <CardDescription>Areas for improvement and strengths</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3 p-3 border border-green-200 bg-green-50 rounded-lg">
-                    <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-green-900">Strong Performance</p>
-                      <p className="text-sm text-green-700">Excellent results in Computer Science courses. Consider advanced topics.</p>
+                            return (
+                                <div
+                                    key={id}
+                                    className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-all duration-200"
+                                >
+                                    <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                                        {/* Course Information */}
+                                        <div className="flex-1 space-y-4">
+                                            <div className="flex items-start justify-between">
+                                                <div>
+                                                    <div className="flex items-center gap-3 mb-2">
+                                                        <div className="bg-gradient-to-r from-blue-500 to-purple-600 w-3 h-8 rounded-full"></div>
+                                                        <div>
+                                                            <h3 className="text-xl font-bold text-gray-900">
+                                                                {code} - {name}
+                                                            </h3>
+                                                            <div className="flex items-center gap-4 mt-1">
+                                                                <Badge variant="secondary" className="bg-gray-100 text-gray-700">
+                                                                    Semester {semester}
+                                                                </Badge>
+                                                                <span className="text-sm text-gray-500">{creditHours} Credits</span>
+                                                                {instructor && (
+                                                                    <span className="text-sm text-gray-500">Instructor: {instructor}</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Average Grade Badge */}
+                                                <Badge className={`text-lg font-bold px-3 py-2 ${getGradeBadgeColor(avgGrade)}`}>
+                                                    {avgGrade.toFixed(1)}%
+                                                </Badge>
+                                            </div>
+
+                                            {/* Grade Toggle Buttons */}
+                                            <div className="flex flex-wrap gap-3">
+                                                <button
+                                                    onClick={() => toggleAllMarks(id)}
+                                                    className="flex items-center gap-2 px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all duration-200"
+                                                >
+                                                    {allMarksVisible ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                                                    {allMarksVisible ? "Hide All" : "Show All"}
+                                                </button>
+                                                
+                                                {(["final", "midterm", "assignment", "project"] as const).map(
+                                                    (mark) => (
+                                                        <button
+                                                            key={mark}
+                                                            onClick={() => toggleMark(id, mark)}
+                                                            className={`flex items-center gap-2 px-3 py-1 text-sm rounded-lg transition-all duration-200 ${
+                                                                courseVisibleMarks[mark]
+                                                                    ? "bg-blue-100 text-blue-700 border border-blue-200"
+                                                                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                                                            }`}
+                                                        >
+                                                            <span className="capitalize">{mark}</span>
+                                                        </button>
+                                                    )
+                                                )}
+                                            </div>
+
+                                            {/* Grade Cards */}
+                                            {(hasVisibleMarks || showAllGrades) && (
+                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                    {(showAllGrades ? ["final", "midterm", "assignment", "project"] : 
+                                                      Object.entries(courseVisibleMarks)
+                                                          .filter(([_, isVisible]) => isVisible)
+                                                          .map(([mark]) => mark) as Array<keyof CourseProgress["grades"]>)
+                                                    .map((mark) => {
+                                                        const m = mark as keyof CourseProgress["grades"];
+                                                        return (
+                                                            <div
+                                                                key={m}
+                                                                className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 text-center"
+                                                            >
+                                                                <p className="font-semibold text-gray-700 capitalize text-sm mb-1">
+                                                                    {m === "final" ? "Final Exam" :
+                                                                     m === "midterm" ? "Midterm" :
+                                                                     m === "assignment" ? "Assignments" : "Project"}
+                                                                </p>
+                                                                <p className={`text-2xl font-bold ${getGradeColor(grades[m])}`}>
+                                                                    {grades[m]}%
+                                                                </p>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Action Section */}
+                                        <div className="flex flex-col gap-3 items-start lg:items-end">
+                                            <Link
+                                                href={`/dashboard/leader/analytics/${id}/`}
+                                                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 font-medium"
+                                            >
+                                                View Details
+                                                <ArrowRight className="w-4 h-4" />
+                                            </Link>
+                                            <div className="text-xs text-gray-500 text-center lg:text-right">
+                                                Detailed analytics & trends
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
-                  </div>
-                  <div className="flex items-start gap-3 p-3 border border-yellow-200 bg-yellow-50 rounded-lg">
-                    <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-yellow-900">Attendance Improvement</p>
-                      <p className="text-sm text-yellow-700">Focus on consistent attendance in English Literature for better performance.</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3 p-3 border border-blue-200 bg-blue-50 rounded-lg">
-                    <Target className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="font-medium text-blue-900">Upcoming Challenges</p>
-                      <p className="text-sm text-blue-700">Prepare for Data Structures in Semester 3 - consider pre-study materials.</p>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </div>
-    </DashboardLayout>
-  );
+                )}
+            </div>
+        </DashboardLayout>
+    );
 }

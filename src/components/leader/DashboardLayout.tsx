@@ -6,19 +6,52 @@ import QuickLinks from "@/components/leader/QuickLinks";
 import DashboardSkeleton from "@/components/leader/DashboardSkeleton";
 import AuthGuard from "@/components/AuthGuard";
 
+// Define the User type to match ProfileHeader's requirements
+interface User {
+  id: string;
+  fullName: string;
+  role: string;
+  profileImage?: string;
+  profilePicture?: string;
+  email?: string;
+  studentNumber?: string;
+}
+
 interface DashboardLayoutProps {
-  user: { fullName: string; role: string; profilePicture?: string } | null;
+  user: User | null; // Changed to use the User type with id
   loading: boolean;
   children: ReactNode;
 }
 
+// Helper function to get current semester
+const getCurrentSemester = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth(); // 0 = January, 11 = December
+  
+  // Determine semester based on month
+  if (month >= 0 && month <= 4) {
+    // January to May - Spring semester
+    return `Spring ${year}`;
+  } else if (month >= 5 && month <= 7) {
+    // June to August - Summer semester
+    return `Summer ${year}`;
+  } else {
+    // September to December - Fall semester
+    return `Fall ${year}`;
+  }
+};
+
 export default function DashboardLayout({ user, loading, children }: DashboardLayoutProps) {
   const [isNavigating, setIsNavigating] = useState(false);
+  const [currentSemester, setCurrentSemester] = useState<string>("");
 
   useEffect(() => {
     if (loading) {
       setIsNavigating(false);
     }
+    // Set current semester when component mounts
+    setCurrentSemester(getCurrentSemester());
   }, [loading]);
 
   const handleLinkClick = () => {
@@ -54,7 +87,9 @@ export default function DashboardLayout({ user, loading, children }: DashboardLa
                   <div className="flex items-center gap-4 flex-shrink-0">
                     <div className="bg-white/80 backdrop-blur-sm rounded-xl px-3 lg:px-4 py-2 shadow-lg border border-gray-100">
                       <div className="text-xs lg:text-sm text-gray-600">Semester</div>
-                      <div className="font-semibold text-gray-900 text-sm lg:text-base">Fall 2024</div>
+                      <div className="font-semibold text-gray-900 text-sm lg:text-base">
+                        {currentSemester || "Fall 2024"}
+                      </div>
                     </div>
                   </div>
                 </div>

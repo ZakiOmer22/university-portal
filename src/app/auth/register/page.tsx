@@ -4,13 +4,13 @@ import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  FiUser, 
-  FiMail, 
-  FiLock, 
-  FiImage, 
-  FiUsers, 
-  FiEye, 
+import {
+  FiUser,
+  FiMail,
+  FiLock,
+  FiImage,
+  FiUsers,
+  FiEye,
   FiEyeOff,
   FiCheck,
   FiX,
@@ -23,7 +23,7 @@ import { FcGoogle } from "react-icons/fc";
 import { FaGithub, FaUniversity } from "react-icons/fa";
 
 interface FormData {
-  name: string;
+  fullName: string;
   email: string;
   password: string;
   confirmPassword: string;
@@ -38,16 +38,16 @@ export default function RegisterPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<FormData>({
-    name: "",
+    fullName: "",
     email: "",
     password: "",
     confirmPassword: "",
     phone: "",
-    role: "STUDENT",
+    role: "student",
     studentId: "",
     employeeId: ""
   });
-  
+
   const [profileImage, setProfileImage] = useState<File | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,13 +56,22 @@ export default function RegisterPage() {
   const [currentStep, setCurrentStep] = useState(1);
   const [passwordStrength, setPasswordStrength] = useState(0);
 
+  // Use lowercase roles to match API expectations
   const roles = [
-    { value: "STUDENT", label: "Student", icon: FiBook, description: "Enrolled student" },
-    { value: "PARENT", label: "Parent", icon: FiUsers, description: "Parent/Guardian" },
-    { value: "TEACHER", label: "Teacher", icon: FiUser, description: "Faculty member" },
-    { value: "EMPLOYEE", label: "Employee", icon: FiBriefcase, description: "Staff member" },
-    { value: "ADMIN", label: "Administrator", icon: FaUniversity, description: "System administrator" },
+    { value: "student", label: "Student", icon: FiBook, description: "Enrolled student" },
+    { value: "teacher", label: "Teacher", icon: FiUser, description: "Faculty member" },
+    { value: "admin", label: "Administrator", icon: FaUniversity, description: "System administrator" },
+    { value: "parent", label: "Parent", icon: FiUsers, description: "Parent of a student" },
+    { value: "staff", label: "Staff", icon: FiBriefcase, description: "University staff member" },
+    { value: "examination", label: "Examination", icon: FiBook, description: "Examination staff member" },
+    { value: "hr", label: "HR", icon: FiBriefcase, description: "Human resources staff member" },
+    { value: "leader", label: "Leader", icon: FiBriefcase, description: "Leader of a class" },
+    { value: "finance", label: "Finance", icon: FiBriefcase, description: "Finance department staff" },
+    { value: "registrar", label: "Registrar", icon: FiBriefcase, description: "Registrar office staff" },
   ];
+
+  // Default Firebase Storage profile image URL
+  const DEFAULT_PROFILE_IMAGE = "gs://university-portal-fb859.firebasestorage.app/students/student_profile.png";
 
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({
@@ -119,7 +128,7 @@ export default function RegisterPage() {
         toast.error("Image size should be less than 5MB");
         return;
       }
-      
+
       setProfileImage(file);
       setPreviewImage(URL.createObjectURL(file));
       toast.success("Profile image selected");
@@ -135,7 +144,7 @@ export default function RegisterPage() {
   };
 
   const validateStep1 = (): boolean => {
-    if (!formData.name.trim()) {
+    if (!formData.fullName.trim()) {
       toast.error("Please enter your full name");
       return false;
     }
@@ -160,8 +169,8 @@ export default function RegisterPage() {
       toast.error("Please create a password");
       return false;
     }
-    if (formData.password.length < 8) {
-      toast.error("Password must be at least 8 characters long");
+    if (formData.password.length < 6) {
+      toast.error("Password must be at least 6 characters long");
       return false;
     }
     if (formData.password !== formData.confirmPassword) {
@@ -190,19 +199,20 @@ export default function RegisterPage() {
   async function handleSubmit() {
     setLoading(true);
 
-    const submitData = new FormData();
-    submitData.append("fullName", formData.name.trim());
-    submitData.append("email", formData.email.trim().toLowerCase());
-    submitData.append("password", formData.password);
-    submitData.append("role", formData.role);
-    submitData.append("phone", formData.phone);
-    
-    if (formData.studentId) submitData.append("studentId", formData.studentId);
-    if (formData.employeeId) submitData.append("employeeId", formData.employeeId);
-    if (profileImage) submitData.append("profileImage", profileImage);
-
     try {
-      const res = await fetch(`${window.location.origin}/api/auth/register`, {
+      // Create FormData for multipart request
+      const submitData = new FormData();
+      submitData.append("fullName", formData.fullName.trim());
+      submitData.append("email", formData.email.trim().toLowerCase());
+      submitData.append("password", formData.password);
+      submitData.append("role", formData.role);
+
+      // Only append profile image if user selected one
+      if (profileImage) {
+        submitData.append("profileImage", profileImage);
+      }
+
+      const res = await fetch("/api/auth/register", {
         method: "POST",
         body: submitData,
       });
@@ -213,16 +223,21 @@ export default function RegisterPage() {
         throw new Error(data.message || "Registration failed");
       }
 
-      toast.success("Registration successful! Await admin approval.", {
-        duration: 4000,
+      toast.success(data.message || "Registration successful! Awaiting admin approval.", {
+        duration: 5000,
         position: "top-center"
       });
-      router.push("/auth/login");
+
+      // Redirect to login page after successful registration
+      setTimeout(() => {
+        router.push("/auth/login");
+      }, 2000);
+
     } catch (err) {
       console.error("Registration error:", err);
       const message = getErrorMessage(err);
       toast.error(message, {
-        duration: 4000,
+        duration: 5000,
         position: "top-center"
       });
     } finally {
@@ -241,7 +256,7 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-4xl flex flex-col lg:flex-row rounded-2xl overflow-hidden shadow-2xl">
         {/* Left Side - Brand/Info */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, x: -50 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6 }}
@@ -254,11 +269,11 @@ export default function RegisterPage() {
               </div>
               <h1 className="text-2xl font-bold">University Portal</h1>
             </div>
-            
+
             <h2 className="text-4xl lg:text-5xl font-bold leading-tight">
               Start Your Educational Journey
             </h2>
-            
+
             <p className="text-blue-100 text-lg leading-relaxed">
               Join our learning community and unlock access to courses, resources, and collaborative tools.
             </p>
@@ -283,7 +298,7 @@ export default function RegisterPage() {
         </motion.div>
 
         {/* Right Side - Registration Form */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, x: 50 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
@@ -299,19 +314,17 @@ export default function RegisterPage() {
             <div className="flex items-center justify-between mb-8">
               {[1, 2].map((step) => (
                 <div key={step} className="flex items-center">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold ${
-                    step === currentStep 
-                      ? 'bg-blue-600 text-white' 
-                      : step < currentStep 
-                      ? 'bg-green-500 text-white' 
-                      : 'bg-gray-300 text-gray-600'
-                  }`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold ${step === currentStep
+                      ? "bg-blue-600 text-white"
+                      : step < currentStep
+                        ? "bg-green-500 text-white"
+                        : "bg-gray-300 text-gray-600"
+                    }`}>
                     {step < currentStep ? <FiCheck /> : step}
                   </div>
                   {step < 2 && (
-                    <div className={`w-12 h-1 mx-2 ${
-                      step < currentStep ? 'bg-green-500' : 'bg-gray-300'
-                    }`} />
+                    <div className={`w-12 h-1 mx-2 ${step < currentStep ? "bg-green-500" : "bg-gray-300"
+                      }`} />
                   )}
                 </div>
               ))}
@@ -334,8 +347,8 @@ export default function RegisterPage() {
                       <input
                         type="text"
                         placeholder="Enter your full name"
-                        value={formData.name}
-                        onChange={(e) => handleInputChange("name", e.target.value)}
+                        value={formData.fullName}
+                        onChange={(e) => handleInputChange("fullName", e.target.value)}
                         className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
                         required
                       />
@@ -358,16 +371,15 @@ export default function RegisterPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700">Phone Number *</label>
+                    <label className="text-sm font-medium text-gray-700">Phone Number</label>
                     <div className="relative">
                       <FiPhone className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg" />
                       <input
                         type="tel"
-                        placeholder="Enter your phone number"
+                        placeholder="Enter your phone number (optional)"
                         value={formData.phone}
                         onChange={(e) => handleInputChange("phone", e.target.value)}
                         className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                        required
                       />
                     </div>
                   </div>
@@ -392,33 +404,6 @@ export default function RegisterPage() {
                       {roles.find(r => r.value === formData.role)?.description}
                     </p>
                   </div>
-
-                  {/* Role-specific fields */}
-                  {formData.role === "STUDENT" && (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">Student ID</label>
-                      <input
-                        type="text"
-                        placeholder="Enter your student ID (optional)"
-                        value={formData.studentId}
-                        onChange={(e) => handleInputChange("studentId", e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                      />
-                    </div>
-                  )}
-
-                  {["TEACHER", "EMPLOYEE", "ADMIN"].includes(formData.role) && (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-700">Employee ID</label>
-                      <input
-                        type="text"
-                        placeholder="Enter your employee ID (optional)"
-                        value={formData.employeeId}
-                        onChange={(e) => handleInputChange("employeeId", e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                      />
-                    </div>
-                  )}
                 </motion.div>
               )}
 
@@ -437,7 +422,7 @@ export default function RegisterPage() {
                       <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg" />
                       <input
                         type={showPassword ? "text" : "password"}
-                        placeholder="Create a strong password"
+                        placeholder="Create a strong password (min. 6 characters)"
                         value={formData.password}
                         onChange={(e) => handleInputChange("password", e.target.value)}
                         className="w-full pl-12 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
@@ -451,21 +436,20 @@ export default function RegisterPage() {
                         {showPassword ? <FiEyeOff className="text-lg" /> : <FiEye className="text-lg" />}
                       </button>
                     </div>
-                    
+
                     {/* Password Strength Meter */}
                     {formData.password && (
                       <div className="space-y-2">
                         <div className="flex justify-between text-xs">
                           <span>Password strength:</span>
-                          <span className={`font-semibold ${
-                            passwordStrength < 40 ? 'text-red-600' :
-                            passwordStrength < 70 ? 'text-yellow-600' : 'text-green-600'
-                          }`}>
+                          <span className={`font-semibold ${passwordStrength < 40 ? "text-red-600" :
+                              passwordStrength < 70 ? "text-yellow-600" : "text-green-600"
+                            }`}>
                             {getPasswordStrengthText()}
                           </span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div 
+                          <div
                             className={`h-2 rounded-full transition-all duration-300 ${getPasswordStrengthColor()}`}
                             style={{ width: `${passwordStrength}%` }}
                           />
@@ -501,42 +485,47 @@ export default function RegisterPage() {
 
                   {/* Profile Image */}
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700">Profile Image</label>
-                    <div className="flex items-center gap-4">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleImageChange}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors"
-                      >
-                        <FiImage className="text-lg" />
-                        <span>Choose Profile Image</span>
-                      </button>
-                      
-                      {previewImage && (
-                        <div className="relative">
-                          <img
-                            src={previewImage}
-                            alt="Profile preview"
-                            className="w-16 h-16 rounded-full object-cover border-2 border-blue-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={removeImage}
-                            className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600 transition-colors"
-                          >
-                            <FiX />
-                          </button>
-                        </div>
-                      )}
+                    <label className="text-sm font-medium text-gray-700">Profile Image (Optional)</label>
+                    <div className="flex flex-col gap-4">
+                      <div className="flex items-center gap-4">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleImageChange}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="flex items-center gap-2 px-4 py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-600 hover:border-blue-500 hover:text-blue-600 transition-colors"
+                        >
+                          <FiImage className="text-lg" />
+                          <span>Choose Profile Image</span>
+                        </button>
+
+                        {previewImage && (
+                          <div className="relative">
+                            <img
+                              src={previewImage}
+                              alt="Profile preview"
+                              className="w-16 h-16 rounded-full object-cover border-2 border-blue-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={removeImage}
+                              className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600 transition-colors"
+                            >
+                              <FiX />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        Optional. Max 5MB. JPG, PNG, or WEBP.
+                        {!profileImage && " Default profile image will be used if not provided."}
+                      </p>
                     </div>
-                    <p className="text-xs text-gray-500">Optional. Max 5MB. JPG, PNG, or WEBP.</p>
                   </div>
                 </motion.div>
               )}
@@ -554,18 +543,17 @@ export default function RegisterPage() {
                   Back
                 </button>
               )}
-              
+
               <motion.button
                 type="button"
                 onClick={nextStep}
                 whileHover={{ scale: loading ? 1 : 1.02 }}
                 whileTap={{ scale: loading ? 1 : 0.98 }}
                 disabled={loading}
-                className={`flex-1 px-6 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-3 ${
-                  loading 
-                    ? 'bg-gray-400 cursor-not-allowed' 
-                    : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg'
-                }`}
+                className={`flex-1 px-6 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-3 ${loading
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg"
+                  }`}
               >
                 {loading ? (
                   <>
@@ -574,7 +562,7 @@ export default function RegisterPage() {
                   </>
                 ) : (
                   <>
-                    <span>{currentStep === 1 ? 'Continue' : 'Complete Registration'}</span>
+                    <span>{currentStep === 1 ? "Continue" : "Complete Registration"}</span>
                     <FiArrowRight className="text-lg" />
                   </>
                 )}
@@ -590,7 +578,7 @@ export default function RegisterPage() {
 
             {/* OAuth Buttons */}
             <div className="grid grid-cols-2 gap-3 mb-6">
-              <button 
+              <button
                 onClick={() => handleOAuthLogin("Google")}
                 className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700 font-medium"
                 disabled={loading}
@@ -598,7 +586,7 @@ export default function RegisterPage() {
                 <FcGoogle className="text-xl" />
                 Google
               </button>
-              <button 
+              <button
                 onClick={() => handleOAuthLogin("GitHub")}
                 className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700 font-medium"
                 disabled={loading}
@@ -612,8 +600,8 @@ export default function RegisterPage() {
             <div className="text-center">
               <p className="text-gray-600">
                 Already have an account?{" "}
-                <a 
-                  href="/auth/login" 
+                <a
+                  href="/auth/login"
                   className="text-blue-600 hover:text-blue-700 font-semibold hover:underline transition-colors"
                 >
                   Sign in here
@@ -624,7 +612,7 @@ export default function RegisterPage() {
             {/* Security Notice */}
             <div className="mt-6 p-3 bg-blue-50 rounded-lg border border-blue-200">
               <p className="text-xs text-blue-700 text-center">
-                🔒 All accounts require admin approval. You&apos;ll receive an email once your account is activated.
+                All accounts require admin approval. You will receive an email once your account is activated.
               </p>
             </div>
           </div>

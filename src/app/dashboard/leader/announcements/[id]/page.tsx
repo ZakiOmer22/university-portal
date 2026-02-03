@@ -1,515 +1,613 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import DashboardLayout from "@/components/leader/DashboardLayout";
-import Link from "next/link";
+import DashboardLayout from "@/components/student/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  ArrowLeft,
-  Calendar,
-  User,
-  Share2,
-  Download,
-  BookOpen,
-  Megaphone,
-  Bell,
-  FileText,
-  Eye,
-  Printer,
-  Mail
+    AlertCircle,
+    ArrowLeft,
+    User,
+    Calendar,
+    Clock,
+    Tag,
+    Eye,
+    FileText,
+    Bell,
+    Megaphone,
+    Building,
+    GraduationCap,
+    AlertTriangle,
+    Share2,
+    Bookmark,
+    Printer
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 interface Announcement {
-  id: string;
-  title: string;
-  date: string;
-  category: "General" | "Academic" | "Events" | "Urgent";
-  content: string;
-  priority: "low" | "medium" | "high";
-  author: string;
-  attachments?: number;
-  views: number;
-  isPinned?: boolean;
+    id: string;
+    title: string;
+    content: string;
+    date: string;
+    authorName: string;
+    authorRole?: string;
+    authorEmail?: string;
+    authorAvatar?: string;
+    category: "General" | "Academic" | "Events" | "Emergency" | "Campus";
+    priority: "high" | "normal" | "low";
+    isRead: boolean;
+    tags?: string[];
+    attachments?: { name: string; url: string; size: string }[];
+    expiresAt?: string;
+    publishedDate?: string;
+    lastUpdated?: string;
+    views?: number;
+    department?: string;
 }
 
-const dummyAnnouncements: Announcement[] = [
-  {
-    id: "a1",
-    title: "Campus Reopening Dates Announced",
-    date: "2025-08-01T09:00:00Z",
-    category: "General",
-    content: `The University of Hargeisa will reopen for the Fall semester starting September 1st. 
+interface ApiResponse {
+    announcement: Announcement | null;
+    error?: string;
+    message?: string;
+}
 
-All students are advised to complete their course registration by August 25th to ensure a smooth start to the academic year. 
+interface UserData {
+    uid: string;
+    email: string;
+    role: string;
+    fullName: string;
+    profileImage?: string;
+    isActive: boolean;
+    isApproved: boolean;
+}
 
-Important dates to remember:
-• September 1st: Campus reopens
-• September 2nd-5th: Orientation for new students
-• September 8th: Classes begin
-• August 25th: Registration deadline
-
-Please ensure you have completed all required health and safety protocols before returning to campus. All students must present their vaccination certificates or recent negative COVID-19 test results at the main gate.
-
-For any registration issues, please contact the Student Affairs Office at student.affairs@university.edu or visit Room 101 in the Administration Building.`,
-    priority: "high",
-    author: "University Administration",
-    attachments: 2,
-    views: 245,
-    isPinned: true
-  },
-  {
-    id: "a2",
-    title: "Midterm Exams Schedule Released",
-    date: "2025-09-15T12:00:00Z",
-    category: "Academic",
-    content: `The midterm examination schedule for the Fall 2025 semester has been officially released.
-
-Exam Period: October 10th - October 20th, 2025
-
-Key Information:
-• Exam halls will be assigned based on your course registration
-• Bring your student ID to all exams
-• Electronic devices are not permitted in exam halls
-• Review sessions will be held the week before exams
-
-Schedule Highlights:
-- Computer Science: October 10th, 9:00 AM
-- Mathematics: October 12th, 1:00 PM
-- Physics: October 15th, 9:00 AM
-- Engineering: October 18th, 1:00 PM
-
-Please check the detailed schedule on the student portal for your specific courses. If you have any scheduling conflicts, contact the Examination Office immediately.`,
-    priority: "high",
-    author: "Examination Office",
-    attachments: 1,
-    views: 189
-  },
-  {
-    id: "a3",
-    title: "Health Awareness Week",
-    date: "2025-08-20T08:00:00Z",
-    category: "Events",
-    content: `Join us for our annual Health Awareness Week, dedicated to promoting student wellness and healthy lifestyle choices.
-
-Event Details:
-Date: August 25th - August 29th, 2025
-Time: 9:00 AM - 4:00 PM daily
-Location: Student Center and Main Campus Grounds
-
-Featured Activities:
-• Free health screenings and checkups
-• Mental health workshops and counseling sessions
-• Nutrition and fitness seminars
-• Yoga and meditation classes
-• Sports competitions and fitness challenges
-
-Special Guests:
-- Dr. Sarah Johnson (Nutrition Specialist)
-- Prof. Michael Chen (Mental Health Expert)
-- Local fitness instructors and wellness coaches
-
-All activities are free for students. Registration is recommended for workshops due to limited space.`,
-    priority: "medium",
-    author: "Student Health Services",
-    attachments: 0,
-    views: 156
-  },
-  {
-    id: "a4",
-    title: "Library Extended Hours",
-    date: "2025-09-05T14:00:00Z",
-    category: "General",
-    content: `To better support students during the examination period, the university library will extend its operating hours.
-
-Extended Hours Schedule (Effective September 10th - October 25th):
-• Monday - Friday: 8:00 AM - 10:00 PM
-• Saturday - Sunday: 9:00 AM - 8:00 PM
-
-Additional Services:
-- 24/7 access to online resources and e-books
-- Extended group study room bookings
-- Increased computer lab availability
-- Free printing credits for research purposes
-
-Additional study spaces have been arranged in the following locations:
-- Science Building Study Hall
-- Engineering Commons
-- Business School Library Annex
-
-Please respect the quiet study zones and maintain a conducive learning environment for all students.`,
-    priority: "medium",
-    author: "Library Management",
-    attachments: 0,
-    views: 203
-  },
-  {
-    id: "a5",
-    title: "URGENT: Campus Network Maintenance",
-    date: "2025-08-22T16:00:00Z",
-    category: "Urgent",
-    content: `EMERGENCY NOTICE: Campus Network Maintenance
-
-Due to critical infrastructure upgrades, the campus network will undergo emergency maintenance tonight.
-
-Maintenance Window:
-Date: Tonight, August 22nd, 2025
-Time: 10:00 PM - 2:00 AM (4 hours)
-
-Affected Services:
-• Campus Wi-Fi (all networks)
-• Student Portal access
-• Library database access
-• Online learning platforms
-• Email services
-
-Impact:
-- No internet access during maintenance window
-- Save all work before 10:00 PM
-- Offline resources will remain available
-- Emergency services will not be affected
-
-We apologize for any inconvenience and appreciate your understanding as we work to improve campus infrastructure.`,
-    priority: "high",
-    author: "IT Department",
-    attachments: 0,
-    views: 312,
-    isPinned: true
-  }
-];
-
-export default function AnnouncementDetailPage() {
-  const params = useParams();
-  const router = useRouter();
-  const id = params["id"] as string;
-
-  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
-  const [relatedAnnouncements, setRelatedAnnouncements] = useState<Announcement[]>([]);
-
-  useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) setUser(JSON.parse(storedUser));
-
-    if (!id) {
-      router.push("/dashboard/leader/announcements");
-      return;
-    }
-
-    setTimeout(() => {
-      const found = dummyAnnouncements.find((a) => a.id === id) || null;
-      setAnnouncement(found);
-      
-      // Find related announcements (same category, excluding current)
-      if (found) {
-        const related = dummyAnnouncements
-          .filter(a => a.id !== id && a.category === found.category)
-          .slice(0, 3);
-        setRelatedAnnouncements(related);
-      }
-      
-      setLoading(false);
-    }, 800);
-  }, [id, router]);
-
-  const getCategoryIcon = (category: Announcement["category"]) => {
-    switch (category) {
-      case "General": return <Megaphone className="h-4 w-4" />;
-      case "Academic": return <BookOpen className="h-4 w-4" />;
-      case "Events": return <Calendar className="h-4 w-4" />;
-      case "Urgent": return <Bell className="h-4 w-4" />;
-      default: return <Megaphone className="h-4 w-4" />;
-    }
-  };
-
-  const getCategoryColor = (category: Announcement["category"]) => {
-    switch (category) {
-      case "General": return "bg-blue-100 text-blue-800 border-blue-200";
-      case "Academic": return "bg-purple-100 text-purple-800 border-purple-200";
-      case "Events": return "bg-green-100 text-green-800 border-green-200";
-      case "Urgent": return "bg-red-100 text-red-800 border-red-200";
-      default: return "bg-gray-100 text-gray-800 border-gray-200";
-    }
-  };
-
-  const getPriorityColor = (priority: Announcement["priority"]) => {
+function PriorityBadge({ priority }: { priority: Announcement["priority"] }) {
     switch (priority) {
-      case "high": return "bg-red-100 text-red-800 border-red-200";
-      case "medium": return "bg-yellow-100 text-yellow-800 border-yellow-200";
-      case "low": return "bg-green-100 text-green-800 border-green-200";
-      default: return "bg-gray-100 text-gray-800 border-gray-200";
+        case "high":
+            return (
+                <Badge className="bg-red-100 text-red-800 border-red-200 flex items-center gap-1">
+                    <AlertTriangle size={12} />
+                    High Priority
+                </Badge>
+            );
+        case "normal":
+            return <Badge className="bg-blue-100 text-blue-800 border-blue-200">Normal</Badge>;
+        case "low":
+            return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Low</Badge>;
+        default:
+            return null;
     }
-  };
+}
 
-  const formatDate = (dateString: string) => {
+function CategoryBadge({ category }: { category: Announcement["category"] }) {
+    const icons = {
+        General: Megaphone,
+        Academic: GraduationCap,
+        Events: Calendar,
+        Emergency: AlertTriangle,
+        Campus: Building
+    };
+
+    const colors = {
+        General: "bg-indigo-100 text-indigo-800 border-indigo-200",
+        Academic: "bg-green-100 text-green-800 border-green-200",
+        Events: "bg-amber-100 text-amber-800 border-amber-200",
+        Emergency: "bg-red-100 text-red-800 border-red-200",
+        Campus: "bg-purple-100 text-purple-800 border-purple-200"
+    };
+
+    const Icon = icons[category];
+
+    return (
+        <Badge className={`${colors[category]} flex items-center gap-1`}>
+            <Icon size={12} />
+            {category}
+        </Badge>
+    );
+}
+
+function formatDate(dateString: string) {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
     });
-  };
+}
 
-  const handleShare = async () => {
-    if (navigator.share && announcement) {
-      try {
-        await navigator.share({
-          title: announcement.title,
-          text: announcement.content.substring(0, 100) + '...',
-          url: window.location.href,
-        });
-      } catch (err) {
-        console.log('Error sharing:', err);
-      }
+function formatRelativeTime(dateString: string) {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInMs = now.getTime() - date.getTime();
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+
+    if (diffInHours < 1) {
+        return 'Just now';
+    } else if (diffInHours < 24) {
+        return `${diffInHours} hour${diffInHours === 1 ? '' : 's'} ago`;
+    } else if (diffInDays < 7) {
+        return `${diffInDays} day${diffInDays === 1 ? '' : 's'} ago`;
     } else {
-      // Fallback: copy to clipboard
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard!');
+        return date.toLocaleDateString();
     }
-  };
+}
 
-  const handlePrint = () => {
-    window.print();
-  };
+export default function AnnouncementDetailPage() {
+    const params = useParams();
+    const router = useRouter();
+    const announcementId = params?.id as string;
 
-  if (loading) {
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
+
+    useEffect(() => {
+        async function fetchData() {
+            try {
+                setLoading(true);
+                setError(null);
+
+                // Get user from localStorage
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    try {
+                        const parsedUser = JSON.parse(storedUser) as UserData;
+                        setUser(parsedUser);
+
+                        if (parsedUser.role !== 'student') {
+                            setError("Announcements are only available for students");
+                            setLoading(false);
+                            return;
+                        }
+                    } catch (parseError) {
+                        console.error('Failed to parse user data:', parseError);
+                    }
+                }
+
+                console.log('Fetching announcement details from API...');
+
+                // Fetch announcement details
+                const response = await fetch(`/api/students/announcements/${announcementId}`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                if (response.ok) {
+                    const data = await response.json() as ApiResponse;
+                    console.log('Announcement details received successfully');
+
+                    if (data.announcement) {
+                        setAnnouncement(data.announcement);
+                        setError(null);
+                    } else {
+                        setError(data.error || 'Announcement not found');
+                    }
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        setError('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        setError('Access denied. This announcement is not available.');
+                    } else if (response.status === 404) {
+                        setError('Announcement not found.');
+                    } else {
+                        setError(`Failed to load announcement: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching announcement details:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load announcement data";
+                setError(errorMessage);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        if (announcementId) {
+            fetchData();
+        }
+    }, [announcementId]);
+
+    const formatAnnouncementContent = (content: string) => {
+        return content.split('\n').map((paragraph, index) => {
+            if (paragraph.trim() === '') {
+                return <br key={index} />;
+            }
+
+            // Check for headings
+            if (paragraph.startsWith('# ')) {
+                return <h2 key={index} className="text-2xl font-bold text-gray-900 mt-6 mb-3">{paragraph.substring(2)}</h2>;
+            } else if (paragraph.startsWith('## ')) {
+                return <h3 key={index} className="text-xl font-bold text-gray-900 mt-5 mb-2">{paragraph.substring(3)}</h3>;
+            } else if (paragraph.startsWith('### ')) {
+                return <h4 key={index} className="text-lg font-bold text-gray-900 mt-4 mb-2">{paragraph.substring(4)}</h4>;
+            }
+
+            // Check for bold text with **
+            if (paragraph.includes('**')) {
+                const parts = paragraph.split('**');
+                return (
+                    <p key={index} className="text-gray-700 mb-4 leading-relaxed">
+                        {parts.map((part, i) =>
+                            i % 2 === 1 ? (
+                                <strong key={i} className="font-semibold text-gray-900">{part}</strong>
+                            ) : (
+                                part
+                            )
+                        )}
+                    </p>
+                );
+            }
+
+            // Check for bullet points
+            if (paragraph.trim().startsWith('- ') || paragraph.trim().startsWith('• ')) {
+                return (
+                    <li key={index} className="text-gray-700 mb-1 ml-4 list-disc">
+                        {paragraph.trim().substring(2)}
+                    </li>
+                );
+            }
+
+            // Check for numbered lists
+            if (paragraph.match(/^\d+\.\s/)) {
+                return (
+                    <li key={index} className="text-gray-700 mb-1 ml-4 list-decimal">
+                        {paragraph.substring(paragraph.indexOf('. ') + 2)}
+                    </li>
+                );
+            }
+
+            return <p key={index} className="text-gray-700 mb-4 leading-relaxed">{paragraph}</p>;
+        });
+    };
+
+    const handleDownload = (attachment: { name: string; url: string; size: string }) => {
+        console.log('Downloading:', attachment.name);
+        alert(`Downloading ${attachment.name}...`);
+    };
+
+    const handlePrint = () => {
+        window.print();
+    };
+
     return (
-      <DashboardLayout user={user} loading={true}>
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="flex items-center gap-4">
-            <div className="h-10 w-10 bg-gray-200 rounded-full animate-pulse"></div>
-            <div className="h-6 w-48 bg-gray-200 rounded animate-pulse"></div>
-          </div>
-          <div className="h-8 w-3/4 bg-gray-200 rounded animate-pulse"></div>
-          <div className="h-4 w-64 bg-gray-200 rounded animate-pulse"></div>
-          <div className="space-y-3">
-            <div className="h-4 w-full bg-gray-200 rounded animate-pulse"></div>
-            <div className="h-4 w-full bg-gray-200 rounded animate-pulse"></div>
-            <div className="h-4 w-3/4 bg-gray-200 rounded animate-pulse"></div>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
+        <DashboardLayout user={user} loading={loading}>
+            <div className="space-y-8 max-w-5xl mx-auto">
+                {/* Back Button */}
+                <button
+                    type="button"
+                    onClick={() => router.push('/dashboard/student/announcements')}
+                    className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 font-medium transition-colors duration-200"
+                    aria-label="Go back to announcements list"
+                >
+                    <ArrowLeft size={18} />
+                    Back to Announcements
+                </button>
 
-  if (!announcement) {
-    return (
-      <DashboardLayout user={user} loading={false}>
-        <div className="max-w-2xl mx-auto text-center py-16">
-          <div className="bg-red-50 border border-red-200 rounded-xl p-8">
-            <Bell className="h-16 w-16 text-red-500 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-red-900 mb-4">Announcement Not Found</h2>
-            <p className="text-red-700 mb-6">
-              The announcement you&apos;re looking for doesn&apos;t exist or may have been removed.
-            </p>
-            <Link href="/dashboard/leader/announcements">
-              <Button className="bg-red-600 hover:bg-red-700">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Announcements
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
-  return (
-    <DashboardLayout user={user} loading={false}>
-      <div className="max-w-4xl mx-auto space-y-8">
-        {/* Header Navigation */}
-        <div className="flex items-center justify-between">
-          <Link href="/dashboard/leader/announcements">
-            <Button variant="outline" className="flex items-center gap-2">
-              <ArrowLeft className="h-4 w-4" />
-              Back to Announcements
-            </Button>
-          </Link>
-          
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleShare}>
-              <Share2 className="h-4 w-4 mr-2" />
-              Share
-            </Button>
-            <Button variant="outline" size="sm" onClick={handlePrint}>
-              <Printer className="h-4 w-4 mr-2" />
-              Print
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Download className="h-4 w-4 mr-2" />
-                  Export
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem>
-                  <FileText className="h-4 w-4 mr-2" />
-                  Save as PDF
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Mail className="h-4 w-4 mr-2" />
-                  Email to Class
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-
-        {/* Main Announcement Card */}
-        <Card className="border-l-4 border-l-blue-500 shadow-lg">
-          <CardHeader className="pb-4">
-            <div className="flex flex-wrap items-center gap-3 mb-4">
-              <Badge variant="secondary" className={getCategoryColor(announcement.category)}>
-                <span className="flex items-center gap-1">
-                  {getCategoryIcon(announcement.category)}
-                  {announcement.category}
-                </span>
-              </Badge>
-              <Badge variant="outline" className={getPriorityColor(announcement.priority)}>
-                {announcement.priority} Priority
-              </Badge>
-              {announcement.isPinned && (
-                <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">
-                  Pinned
-                </Badge>
-              )}
-            </div>
-            
-            <CardTitle className="text-3xl font-bold text-gray-900 leading-tight">
-              {announcement.title}
-            </CardTitle>
-            
-            <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600 mt-4">
-              <span className="flex items-center gap-1">
-                <User className="h-4 w-4" />
-                {announcement.author}
-              </span>
-              <span className="flex items-center gap-1">
-                <Calendar className="h-4 w-4" />
-                {formatDate(announcement.date)}
-              </span>
-              <span className="flex items-center gap-1">
-                <Eye className="h-4 w-4" />
-                {announcement.views} views
-              </span>
-              {announcement.attachments && announcement.attachments > 0 && (
-                <span className="flex items-center gap-1">
-                  <FileText className="h-4 w-4" />
-                  {announcement.attachments} attachment{announcement.attachments !== 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
-          </CardHeader>
-          
-          <CardContent className="pt-4">
-            <div className="prose prose-lg max-w-none">
-              <div className="text-gray-700 leading-relaxed whitespace-pre-line">
-                {announcement.content}
-              </div>
-            </div>
-
-            {/* Attachments Section */}
-            {announcement.attachments && announcement.attachments > 0 && (
-              <div className="mt-8 pt-6 border-t border-gray-200">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Attachments</h3>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50">
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium text-gray-900">Campus_Reopening_Guidelines.pdf</p>
-                        <p className="text-sm text-gray-600">2.4 MB • Updated August 1, 2025</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </Button>
-                  </div>
-                  <div className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50">
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium text-gray-900">Health_Protocols_Checklist.pdf</p>
-                        <p className="text-sm text-gray-600">1.1 MB • Updated August 1, 2025</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Related Announcements */}
-        {relatedAnnouncements.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Related Announcements</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {relatedAnnouncements.map((related) => (
-                  <Link 
-                    key={related.id} 
-                    href={`/dashboard/leader/announcements/${related.id}`}
-                    className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Badge variant="secondary" className={getCategoryColor(related.category)}>
-                            {related.category}
-                          </Badge>
-                          <span className="text-sm text-gray-600">
-                            {formatDate(related.date)}
-                          </span>
+                {/* Error Message */}
+                {error && !loading && (
+                    <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
+                        <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
+                        <div>
+                            <AlertTitle className="text-red-800">Error</AlertTitle>
+                            <AlertDescription className="text-red-700">{error}</AlertDescription>
                         </div>
-                        <h3 className="font-semibold text-gray-900 mb-1">{related.title}</h3>
-                        <p className="text-gray-600 text-sm line-clamp-2">
-                          {related.content.substring(0, 120)}...
-                        </p>
-                      </div>
-                      <ArrowLeft className="h-4 w-4 text-gray-400 transform rotate-180 flex-shrink-0 ml-2" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                    </Alert>
+                )}
 
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-center pt-6">
-          <Link href="/dashboard/leader/announcements">
-            <Button variant="outline" className="w-full sm:w-auto">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to All Announcements
-            </Button>
-          </Link>
-          <Button className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700">
-            <Mail className="h-4 w-4 mr-2" />
-            Share with Class
-          </Button>
-        </div>
-      </div>
-    </DashboardLayout>
-  );
+                {loading ? (
+                    <div className="space-y-6">
+                        <Skeleton className="h-10 w-3/4" />
+                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+                            <div className="flex items-start gap-4 mb-6">
+                                <Skeleton className="w-16 h-16 rounded-full" />
+                                <div className="space-y-2 flex-1">
+                                    <Skeleton className="h-6 w-48" />
+                                    <Skeleton className="h-4 w-32" />
+                                    <Skeleton className="h-4 w-24" />
+                                </div>
+                            </div>
+                            <Skeleton className="h-4 w-full mb-3" />
+                            <Skeleton className="h-4 w-full mb-3" />
+                            <Skeleton className="h-4 w-3/4 mb-3" />
+                            <Skeleton className="h-4 w-full mb-3" />
+                            <Skeleton className="h-4 w-5/6" />
+                        </div>
+                    </div>
+                ) : announcement ? (
+                    <div className="space-y-6">
+                        {/* Announcement Header */}
+                        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl p-8 text-white shadow-lg">
+                            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <PriorityBadge priority={announcement.priority} />
+                                        <CategoryBadge category={announcement.category} />
+                                        {!announcement.isRead && (
+                                            <Badge className="bg-white/20 text-white border-none">New</Badge>
+                                        )}
+                                    </div>
+                                    <h1 className="text-3xl md:text-4xl font-bold mb-3">{announcement.title}</h1>
+                                    <p className="text-indigo-100 text-lg opacity-90">
+                                        Official announcement from {announcement.authorName}
+                                    </p>
+                                </div>
+                                <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-center">
+                                    <div className="text-2xl font-bold mb-1">
+                                        {formatRelativeTime(announcement.date)}
+                                    </div>
+                                    <div className="text-indigo-100 text-sm">Published</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Main Content Grid */}
+                        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                            {/* Announcement Content */}
+                            <div className="lg:col-span-3 space-y-8">
+                                {/* Announcement Body */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+                                    <div className="flex items-start gap-6 mb-8">
+                                        {announcement.authorAvatar ? (
+                                            <img
+                                                src={announcement.authorAvatar}
+                                                alt={`${announcement.authorName} avatar`}
+                                                className="w-20 h-20 rounded-full object-cover border-4 border-indigo-100"
+                                                loading="lazy"
+                                            />
+                                        ) : (
+                                            <div className="w-20 h-20 rounded-full bg-indigo-100 flex items-center justify-center border-4 border-indigo-200">
+                                                <User className="w-10 h-10 text-indigo-600" />
+                                            </div>
+                                        )}
+                                        <div className="flex-1">
+                                            <h2 className="text-xl font-bold text-gray-900 mb-2">{announcement.authorName}</h2>
+                                            {announcement.authorRole && (
+                                                <p className="text-gray-600 mb-1">{announcement.authorRole}</p>
+                                            )}
+                                            {announcement.authorEmail && (
+                                                <p className="text-gray-500 text-sm mb-2">{announcement.authorEmail}</p>
+                                            )}
+                                            <div className="flex items-center gap-2 text-gray-500">
+                                                <Calendar className="w-4 h-4" />
+                                                <span>{formatDate(announcement.date)}</span>
+                                                {announcement.views !== undefined && (
+                                                    <>
+                                                        <Eye className="w-4 h-4 ml-4" />
+                                                        <span>{announcement.views} views</span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-gray-200 pt-8">
+                                        <div className="prose max-w-none text-gray-800 leading-relaxed">
+                                            {formatAnnouncementContent(announcement.content)}
+                                        </div>
+                                    </div>
+
+                                    {/* Tags */}
+                                    {announcement.tags && announcement.tags.length > 0 && (
+                                        <div className="mt-8 pt-8 border-t border-gray-200">
+                                            <div className="flex items-center gap-2 mb-3">
+                                                <Tag className="w-4 h-4 text-gray-500" />
+                                                <span className="text-sm font-medium text-gray-700">Tags:</span>
+                                            </div>
+                                            <div className="flex flex-wrap gap-2">
+                                                {announcement.tags.map((tag, index) => (
+                                                    <Badge
+                                                        key={index}
+                                                        variant="secondary"
+                                                        className="bg-gray-100 text-gray-700 hover:bg-gray-200"
+                                                    >
+                                                        {tag}
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </section>
+                                {/* Attachments */}
+                                {announcement.attachments && announcement.attachments.length > 0 && (
+                                    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2 mb-4">
+                                            <FileText className="w-5 h-5 text-blue-600" />
+                                            Attachments ({announcement.attachments.length})
+                                        </h3>
+                                        <div className="space-y-3">
+                                            {announcement.attachments.map((attachment, index) => (
+                                                <div
+                                                    key={index}
+                                                    className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-all duration-200 cursor-pointer"
+                                                    onClick={() => handleDownload(attachment)}
+                                                >
+                                                    <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                                        <FileText className="w-6 h-6 text-blue-600" />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <h4 className="font-medium text-gray-900 truncate">{attachment.name}</h4>
+                                                        <p className="text-sm text-gray-500">{attachment.size}</p>
+                                                    </div>
+                                                    <button
+                                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 font-medium text-sm whitespace-nowrap"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleDownload(attachment);
+                                                        }}
+                                                    >
+                                                        Download
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {/* Expiry Notice */}
+                                {announcement.expiresAt && new Date(announcement.expiresAt) > new Date() && (
+                                    <section className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                                        <div className="flex items-start gap-3">
+                                            <Clock className="w-5 h-5 text-amber-600 mt-0.5" />
+                                            <div>
+                                                <p className="font-medium text-amber-800 mb-1">This announcement expires soon</p>
+                                                <p className="text-sm text-amber-700">
+                                                    Valid until: {formatDate(announcement.expiresAt)}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </section>
+                                )}
+                            </div>
+
+                            {/* Sidebar - Quick Actions & Info */}
+                            <div className="space-y-6">
+                                {/* Announcement Actions */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                    <h3 className="font-semibold text-gray-900 mb-4">Actions</h3>
+                                    <div className="space-y-3">
+                                        <button
+                                            onClick={handlePrint}
+                                            className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-indigo-300 hover:bg-indigo-50 transition-all duration-200 text-left"
+                                        >
+                                            <Printer className="w-4 h-4 text-indigo-600" />
+                                            <div>
+                                                <div className="font-medium text-gray-900">Print</div>
+                                                <div className="text-sm text-gray-600">Print this announcement</div>
+                                            </div>
+                                        </button>
+
+                                        <button className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-green-300 hover:bg-green-50 transition-all duration-200 text-left">
+                                            <Share2 className="w-4 h-4 text-green-600" />
+                                            <div>
+                                                <div className="font-medium text-gray-900">Share</div>
+                                                <div className="text-sm text-gray-600">Share with others</div>
+                                            </div>
+                                        </button>
+
+                                        <button className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-amber-300 hover:bg-amber-50 transition-all duration-200 text-left">
+                                            <Bookmark className="w-4 h-4 text-amber-600" />
+                                            <div>
+                                                <div className="font-medium text-gray-900">Save</div>
+                                                <div className="text-sm text-gray-600">Save for later</div>
+                                            </div>
+                                        </button>
+                                    </div>
+                                </section>
+
+                                {/* Announcement Information */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                    <h3 className="font-semibold text-gray-900 mb-4">Announcement Info</h3>
+                                    <div className="space-y-3 text-sm">
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Status:</span>
+                                            <Badge className={announcement.isRead ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800"}>
+                                                {announcement.isRead ? "Read" : "Unread"}
+                                            </Badge>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Priority:</span>
+                                            <PriorityBadge priority={announcement.priority} />
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Category:</span>
+                                            <CategoryBadge category={announcement.category} />
+                                        </div>
+                                        {announcement.department && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Department:</span>
+                                                <span className="font-medium text-gray-900">{announcement.department}</span>
+                                            </div>
+                                        )}
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Published:</span>
+                                            <span className="font-medium text-gray-900">{formatRelativeTime(announcement.date)}</span>
+                                        </div>
+                                        {announcement.lastUpdated && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Last Updated:</span>
+                                                <span className="font-medium text-gray-900">{formatRelativeTime(announcement.lastUpdated)}</span>
+                                            </div>
+                                        )}
+                                        {announcement.views !== undefined && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Views:</span>
+                                                <span className="font-medium text-gray-900">{announcement.views}</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                </section>
+
+                                {/* Related Announcements (Placeholder) */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                    <h3 className="font-semibold text-gray-900 mb-4">Related</h3>
+                                    <div className="space-y-3">
+                                        <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                            <p className="font-medium text-gray-900 text-sm mb-1">Campus Maintenance</p>
+                                            <p className="text-xs text-gray-600">Library will be closed this weekend...</p>
+                                        </div>
+                                        <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                                            <p className="font-medium text-gray-900 text-sm mb-1">Exam Schedule</p>
+                                            <p className="text-xs text-gray-600">Final exam dates announced for Spring...</p>
+                                        </div>
+                                        <button
+                                            onClick={() => router.push('/dashboard/student/announcements')}
+                                            className="w-full text-center text-indigo-600 hover:text-indigo-700 font-medium text-sm pt-2"
+                                        >
+                                            View all announcements →
+                                        </button>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+
+                        {/* Footer Navigation */}
+                        <div className="flex flex-col sm:flex-row gap-4 justify-between items-center pt-8 border-t border-gray-200">
+                            <button
+                                onClick={() => router.push('/dashboard/student/announcements')}
+                                className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-800 font-medium transition-colors duration-200"
+                            >
+                                <ArrowLeft size={16} />
+                                Back to Announcements List
+                            </button>
+                            <div className="flex items-center gap-4">
+                                <button className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 font-medium text-sm">
+                                    Mark as Read
+                                </button>
+                                <button
+                                    onClick={handlePrint}
+                                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium text-sm"
+                                >
+                                    Print Announcement
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                ) : null}
+            </div>
+        </DashboardLayout>
+    );
 }

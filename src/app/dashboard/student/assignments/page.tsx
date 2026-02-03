@@ -1,3 +1,4 @@
+// app/dashboard/student/assignments/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -6,7 +7,7 @@ import DashboardLayout from "@/components/student/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, Clock, CheckCircle2, XCircle, FileText, Calendar, BookOpen, Filter, Search, ArrowRight } from "lucide-react";
+import { AlertCircle, Clock, CheckCircle2, XCircle, FileText, Calendar, Filter, Search, ArrowRight } from "lucide-react";
 
 interface Assignment {
     id: string;
@@ -20,83 +21,22 @@ interface Assignment {
     points?: number;
     submittedDate?: string;
     priority?: "high" | "medium" | "low";
+    teacherName?: string;
 }
 
-const dummyAssignments: Assignment[] = [
-    {
-        id: "a1",
-        title: "Project Proposal",
-        dueDate: "2025-08-20",
-        courseId: "course-uuid-1",
-        courseCode: "CS101",
-        courseName: "Computer Science 101",
-        status: "pending",
-        description: "Submit a 2-page proposal outlining your final project idea and implementation plan.",
-        points: 100,
-        priority: "high"
-    },
-    {
-        id: "a2",
-        title: "Final Exam",
-        dueDate: "2025-09-15",
-        courseId: "course-uuid-1",
-        courseCode: "CS101",
-        courseName: "Computer Science 101",
-        status: "pending",
-        description: "Comprehensive final examination covering all course materials from weeks 1-12.",
-        points: 200,
-        priority: "high"
-    },
-    {
-        id: "a3",
-        title: "Homework 5 - Linear Algebra",
-        dueDate: "2025-08-18",
-        courseId: "course-uuid-2",
-        courseCode: "MATH201",
-        courseName: "Advanced Mathematics",
-        status: "completed",
-        description: "Practice problems on matrix operations and linear transformations.",
-        points: 50,
-        submittedDate: "2025-08-17",
-        priority: "medium"
-    },
-    {
-        id: "a4",
-        title: "Midterm Exam",
-        dueDate: "2025-08-25",
-        courseId: "course-uuid-2",
-        courseCode: "MATH201",
-        courseName: "Advanced Mathematics",
-        status: "pending",
-        description: "Midterm examination covering chapters 1-5 of the textbook.",
-        points: 150,
-        priority: "high"
-    },
-    {
-        id: "a5",
-        title: "Research Paper Draft",
-        dueDate: "2025-08-30",
-        courseId: "course-uuid-3",
-        courseCode: "ENG201",
-        courseName: "Academic Writing",
-        status: "pending",
-        description: "First draft of your research paper on a topic of your choice.",
-        points: 75,
-        priority: "medium"
-    },
-    {
-        id: "a6",
-        title: "Lab Report 3",
-        dueDate: "2025-08-15",
-        courseId: "course-uuid-4",
-        courseCode: "PHY101",
-        courseName: "Physics I",
-        status: "overdue",
-        description: "Laboratory report on Newton's Laws of Motion experiment.",
-        points: 80,
-        priority: "high"
-    },
-];
+interface UserData {
+    fullName: string;
+    role: string;
+    profilePicture?: string;
+    id: string;
+}
+
+interface ApiResponse {
+    assignments: Assignment[];
+    total: number;
+    error?: string;
+    message?: string;
+}
 
 function StatusBadge({ status }: { status: Assignment["status"] }) {
     switch (status) {
@@ -140,27 +80,102 @@ function PriorityBadge({ priority }: { priority: Assignment["priority"] }) {
 export default function AssignmentsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
     const [assignments, setAssignments] = useState<Assignment[]>([]);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [totalAssignments, setTotalAssignments] = useState(0);
     const [filter, setFilter] = useState<"all" | "pending" | "completed" | "overdue">("all");
     const [searchTerm, setSearchTerm] = useState("");
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
-
-        setLoading(true);
-        setError(null);
-
-        setTimeout(() => {
+        async function fetchAssignmentsData() {
             try {
-                setAssignments(dummyAssignments);
-                setLoading(false);
-            } catch {
-                setError("Failed to load assignments.");
+                setLoading(true);
+                setError(null);
+
+                // Get user from localStorage for UI display - SAME AS SCHEDULE PAGE
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    const parsedUser = JSON.parse(storedUser) as UserData;
+                    setUser(parsedUser);
+                    
+                    if (parsedUser.role !== 'student') {
+                        setError("Assignments are only available for students");
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    // User should be logged in and redirected by middleware
+                    setError("Please log in to view your assignments");
+                    setLoading(false);
+                    return;
+                }
+
+                console.log('Fetching assignments data from API...');
+                
+                // SAME FETCH PATTERN AS SCHEDULE PAGE
+                const response = await fetch('/api/students/assignments', {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                console.log('API Response status:', response.status, response.statusText);
+
+                if (response.ok) {
+                    const data = await response.json() as ApiResponse;
+                    console.log('Assignments data received successfully');
+                    
+                    setAssignments(data.assignments);
+                    setTotalAssignments(data.total);
+                    setError(null);
+                    
+                    console.log(`Loaded ${data.assignments.length} assignments`);
+                } else {
+                    // SAME ERROR HANDLING AS SCHEDULE PAGE
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        throw new Error('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        throw new Error('Access denied. Assignments are only available for students.');
+                    } else if (response.status === 404) {
+                        setAssignments([]);
+                        setTotalAssignments(0);
+                        setError("No assignments found for your account.");
+                        return;
+                    } else if (response.status === 500) {
+                        throw new Error(`Server error: ${errorText}`);
+                    } else {
+                        throw new Error(`Failed to load assignments: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching assignments:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load assignments data";
+                setError(errorMessage);
+                setAssignments([]);
+                setTotalAssignments(0);
+            } finally {
                 setLoading(false);
             }
-        }, 1200);
+        }
+
+        fetchAssignmentsData();
     }, []);
 
     // Filter assignments based on status and search
@@ -185,31 +200,32 @@ export default function AssignmentsPage() {
     };
 
     return (
-        <DashboardLayout user={user} loading={loading}>
+        <DashboardLayout loading={loading} user={user}>
             <div className="space-y-8">
-                {/* Header */}
+                {/* Header - SAME PATTERN AS SCHEDULE */}
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Assignments</h1>
                         <p className="text-gray-600 mt-1">Manage and track your academic assignments</p>
                     </div>
                     <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 text-sm py-1 px-3">
-                        {assignments.length} Total
+                        {totalAssignments} Total
                     </Badge>
                 </div>
 
+                {/* Error Message - SAME PATTERN AS SCHEDULE */}
                 {error && (
                     <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
                         <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
                         <div>
-                            <AlertTitle className="text-red-800">Error</AlertTitle>
+                            <AlertTitle className="text-red-800">Note</AlertTitle>
                             <AlertDescription className="text-red-700">{error}</AlertDescription>
                         </div>
                     </Alert>
                 )}
 
-                {/* Summary Cards */}
-                {!loading && (
+                {/* Summary Cards - SAME PATTERN AS SCHEDULE */}
+                {!loading && assignments.length > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                         <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg">
                             <div className="flex items-center justify-between mb-3">
@@ -249,8 +265,8 @@ export default function AssignmentsPage() {
                     </div>
                 )}
 
-                {/* Search and Filter */}
-                {!loading && (
+                {/* Search and Filter - Only show when we have data */}
+                {!loading && assignments.length > 0 && (
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                         <div className="flex flex-col md:flex-row gap-4">
                             <div className="flex-1 relative">
@@ -280,6 +296,7 @@ export default function AssignmentsPage() {
                     </div>
                 )}
 
+                {/* Loading Skeleton - SAME PATTERN AS SCHEDULE */}
                 {loading ? (
                     <div className="space-y-6">
                         {[...Array(4)].map((_, i) => (
@@ -295,15 +312,20 @@ export default function AssignmentsPage() {
                             </div>
                         ))}
                     </div>
-                ) : filteredAssignments.length === 0 ? (
+                ) : assignments.length === 0 ? (
                     <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
                         <FileText className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Assignments Found</h3>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Assignments Available</h3>
                         <p className="text-gray-600 max-w-md mx-auto">
-                            {searchTerm || filter !== "all" 
-                                ? "No assignments match your search criteria. Try adjusting your filters."
-                                : "No assignments are currently available."
-                            }
+                            You don&apos;t have any assignments at the moment.
+                        </p>
+                    </div>
+                ) : filteredAssignments.length === 0 ? (
+                    <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
+                        <Search className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Matching Assignments</h3>
+                        <p className="text-gray-600 max-w-md mx-auto">
+                            No assignments match your search or filter.
                         </p>
                     </div>
                 ) : (
@@ -326,7 +348,6 @@ export default function AssignmentsPage() {
                                     }`}
                                 >
                                     <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-                                        {/* Assignment Information */}
                                         <div className="flex-1 space-y-4">
                                             <div className="flex items-start justify-between">
                                                 <div>
@@ -340,7 +361,7 @@ export default function AssignmentsPage() {
                                                             <h3 className="text-xl font-bold text-gray-900">
                                                                 {assignment.title}
                                                             </h3>
-                                                            <div className="flex items-center gap-4 mt-1">
+                                                            <div className="flex flex-wrap items-center gap-4 mt-1">
                                                                 <Badge variant="secondary" className="bg-blue-50 text-blue-700">
                                                                     {assignment.courseCode}
                                                                 </Badge>
@@ -354,7 +375,7 @@ export default function AssignmentsPage() {
                                                         <p className="text-gray-600 mt-2">{assignment.description}</p>
                                                     )}
                                                     
-                                                    <div className="flex items-center gap-6 text-sm text-gray-600 mt-3">
+                                                    <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600 mt-3">
                                                         <div className="flex items-center gap-1">
                                                             <Calendar className="w-4 h-4" />
                                                             <span>
@@ -389,7 +410,6 @@ export default function AssignmentsPage() {
                                             </div>
                                         </div>
 
-                                        {/* Action Section */}
                                         <div className="flex flex-col sm:flex-row lg:flex-col gap-3 items-start lg:items-end justify-between lg:justify-start">
                                             <StatusBadge status={assignment.status} />
                                             <Link

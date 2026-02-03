@@ -1,293 +1,645 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import DashboardLayout from "@/components/leader/DashboardLayout";
+import DashboardLayout from "@/components/student/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { CheckCircle2, Clock, XCircle, ArrowLeft, Send } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle, ArrowLeft, User, Calendar, Mail, Clock, MessageSquare, Send, FileText, Tag, HelpCircle, Paperclip } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+
+interface SupportResponse {
+    id: string;
+    senderName: string;
+    senderRole: string;
+    message: string;
+    createdAt: string;
+    isInternal?: boolean;
+}
 
 interface SupportTicket {
     id: string;
+    category: string;
     subject: string;
     message: string;
     status: "open" | "in-progress" | "resolved" | "closed";
+    priority: "low" | "medium" | "high" | "urgent";
     createdAt: string;
     updatedAt?: string;
-    replies?: SupportReply[];
+    lastReplyAt?: string;
+    assignedTo?: string;
+    attachments?: string[];
+    responses: SupportResponse[];
 }
 
-interface SupportReply {
-    id: string;
-    author: string;
-    message: string;
-    timestamp: string;
+interface ApiResponse {
+    ticket: SupportTicket | null;
+    error?: string;
+    message?: string;
 }
 
-// Dummy ticket data with replies
-const dummyTickets: Record<string, SupportTicket> = {
-    "ticket-1": {
-        id: "ticket-1",
-        subject: "Issue logging in",
-        message: "I can't access my courses after logging in.",
-        status: "open",
-        createdAt: "2025-08-01T10:00:00Z",
-        replies: [
-            {
-                id: "r1",
-                author: "Support Agent",
-                message: "Have you tried resetting your password?",
-                timestamp: "2025-08-02T08:00:00Z",
-            },
-            {
-                id: "r2",
-                author: "You",
-                message: "Yes, but still no luck.",
-                timestamp: "2025-08-02T10:30:00Z",
-            },
-        ],
-    },
-    "ticket-2": {
-        id: "ticket-2",
-        subject: "Assignment upload problem",
-        message: "Upload button is not responding on assignment page.",
-        status: "in-progress",
-        createdAt: "2025-08-03T15:30:00Z",
-        updatedAt: "2025-08-05T09:00:00Z",
-        replies: [],
-    },
-};
+interface UserData {
+    uid: string;
+    email: string;
+    role: string;
+    fullName: string;
+    profileImage?: string;
+    isActive: boolean;
+    isApproved: boolean;
+}
 
-function statusBadge(status: SupportTicket["status"]) {
+function StatusBadge({ status }: { status: SupportTicket["status"] }) {
     switch (status) {
         case "open":
-            return (
-                <Badge className="bg-yellow-100 text-yellow-800 flex items-center gap-1">
-                    <Clock size={14} />
-                    Open
-                </Badge>
-            );
+            return <Badge className="bg-red-100 text-red-800 border-red-200">Open</Badge>;
         case "in-progress":
-            return (
-                <Badge className="bg-blue-100 text-blue-800 flex items-center gap-1">
-                    <Clock size={14} />
-                    In Progress
-                </Badge>
-            );
+            return <Badge className="bg-blue-100 text-blue-800 border-blue-200">In Progress</Badge>;
         case "resolved":
-            return (
-                <Badge className="bg-green-100 text-green-800 flex items-center gap-1">
-                    <CheckCircle2 size={14} />
-                    Resolved
-                </Badge>
-            );
+            return <Badge className="bg-green-100 text-green-800 border-green-200">Resolved</Badge>;
         case "closed":
-            return (
-                <Badge className="bg-gray-100 text-gray-700 flex items-center gap-1">
-                    <XCircle size={14} />
-                    Closed
-                </Badge>
-            );
+            return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Closed</Badge>;
         default:
-            return null;
+            return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Unknown</Badge>;
     }
+}
+
+function PriorityBadge({ priority }: { priority: SupportTicket["priority"] }) {
+    switch (priority) {
+        case "low":
+            return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Low</Badge>;
+        case "medium":
+            return <Badge className="bg-amber-100 text-amber-800 border-amber-200">Medium</Badge>;
+        case "high":
+            return <Badge className="bg-orange-100 text-orange-800 border-orange-200">High</Badge>;
+        case "urgent":
+            return <Badge className="bg-red-100 text-red-800 border-red-200">Urgent</Badge>;
+        default:
+            return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Unknown</Badge>;
+    }
+}
+
+function CategoryBadge({ category }: { category: string }) {
+    const getCategoryColor = (cat: string) => {
+        switch (cat.toLowerCase()) {
+            case 'technical':
+                return 'bg-blue-100 text-blue-800 border-blue-200';
+            case 'academic':
+                return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+            case 'administrative':
+                return 'bg-green-100 text-green-800 border-green-200';
+            case 'financial':
+                return 'bg-amber-100 text-amber-800 border-amber-200';
+            case 'other':
+            case 'general inquiry':
+                return 'bg-gray-100 text-gray-800 border-gray-200';
+            default:
+                return 'bg-gray-100 text-gray-800 border-gray-200';
+        }
+    };
+
+    return (
+        <Badge className={getCategoryColor(category)}>
+            {category}
+        </Badge>
+    );
 }
 
 export default function SupportTicketDetailPage() {
     const params = useParams();
     const router = useRouter();
+    
+    // Get ticketId from params - FIXED: params has 'ticketId' not 'id'
+    let ticketId: string | undefined;
+    
+    console.log('Full params object:', params);
+    console.log('Params keys:', Object.keys(params));
+    
+    // Try different param names
+    if (params?.ticketId) {
+        if (Array.isArray(params.ticketId)) {
+            ticketId = params.ticketId[0];
+        } else {
+            ticketId = params.ticketId as string;
+        }
+    } else if (params?.id) {
+        if (Array.isArray(params.id)) {
+            ticketId = params.id[0];
+        } else {
+            ticketId = params.id as string;
+        }
+    } else if (params && typeof params === 'object') {
+        // Get the first value from params object
+        const values = Object.values(params);
+        if (values.length > 0) {
+            const firstValue = values[0];
+            if (Array.isArray(firstValue)) {
+                ticketId = firstValue[0];
+            } else {
+                ticketId = firstValue as string;
+            }
+        }
+    }
 
-    // Fix here: ensure ticketId is a string, not string[]
-    const rawTicketId = params?.ticketId;
-    const ticketId = Array.isArray(rawTicketId) ? rawTicketId[0] : rawTicketId || "";
+    console.log('Ticket ID extracted:', ticketId);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [ticket, setTicket] = useState<SupportTicket | null>(null);
-    const [user, setUser] = useState<{ fullName: string; role: string } | null>(null);
-
-    const [replyMessage, setReplyMessage] = useState("");
-    const [replySubmitting, setReplySubmitting] = useState(false);
-    const [replyError, setReplyError] = useState<string | null>(null);
-
-    const repliesEndRef = useRef<HTMLDivElement | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
+    const [newMessage, setNewMessage] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const [submitSuccess, setSubmitSuccess] = useState(false);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
+        console.log('Params received:', params);
+        console.log('Ticket ID extracted:', ticketId);
 
-        setLoading(true);
-        setError(null);
-
-        // Simulate fetch
-        setTimeout(() => {
-            if (dummyTickets[ticketId]) {
-                setTicket(dummyTickets[ticketId]);
+        async function fetchData() {
+            // Check if ticketId is available
+            if (!ticketId) {
+                console.log('No ticket ID provided');
+                setError('No ticket ID provided');
                 setLoading(false);
-            } else {
-                setError("Ticket not found.");
+                return;
+            }
+
+            try {
+                setLoading(true);
+                setError(null);
+
+                // Get user from localStorage
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    try {
+                        const parsedUser = JSON.parse(storedUser) as UserData;
+                        setUser(parsedUser);
+                        
+                        if (parsedUser.role !== 'student') {
+                            setError("Support tickets are only available for students");
+                            setLoading(false);
+                            return;
+                        }
+                    } catch (parseError) {
+                        console.error('Failed to parse user data:', parseError);
+                    }
+                }
+
+                console.log('Fetching ticket details from API for ID:', ticketId);
+                
+                // Fetch ticket details from the CORRECT API endpoint
+                const response = await fetch(`/api/students/support/${ticketId}`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                console.log('API Response status:', response.status);
+
+                if (response.ok) {
+                    const data = await response.json() as ApiResponse;
+                    console.log('Ticket details received successfully:', data);
+                    
+                    if (data.ticket) {
+                        setTicket(data.ticket);
+                        setError(null);
+                    } else {
+                        setError(data.error || 'Ticket not found');
+                    }
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        setError('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        setError('Access denied. You do not have permission to view this ticket.');
+                    } else if (response.status === 404) {
+                        setError('Ticket not found.');
+                    } else {
+                        setError(`Failed to load ticket: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching ticket details:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load ticket data";
+                setError(errorMessage);
+            } finally {
                 setLoading(false);
             }
-        }, 1000);
-    }, [ticketId]);
+        }
 
-    // Scroll to bottom of replies on new reply
-    useEffect(() => {
-        repliesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [ticket?.replies]);
+        fetchData();
+    }, [ticketId, submitSuccess]);
 
-    function handleReplySubmit(e: React.FormEvent) {
-        e.preventDefault();
-        setReplyError(null);
-
-        if (!replyMessage.trim()) {
-            setReplyError("Reply cannot be empty.");
+    const handleSubmitResponse = async () => {
+        if (!ticketId) {
+            alert('No ticket ID available');
             return;
         }
 
-        if (!ticket) {
-            setReplyError("Ticket not loaded.");
+        if (!newMessage.trim()) {
+            alert('Please enter a message');
             return;
         }
 
-        setReplySubmitting(true);
+        try {
+            setSubmitting(true);
+            setError(null);
 
-        // Simulate server reply submission delay
-        setTimeout(() => {
-            const newReply: SupportReply = {
-                id: `reply-${Date.now()}`,
-                author: user?.fullName || "You",
-                message: replyMessage.trim(),
-                timestamp: new Date().toISOString(),
-            };
+            const response = await fetch(`/api/students/support/${ticketId}`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message: newMessage })
+            });
 
-            // Append reply to ticket's replies
-            setTicket((prev) =>
-                prev
-                    ? {
-                        ...prev,
-                        replies: prev.replies ? [...prev.replies, newReply] : [newReply],
-                        updatedAt: newReply.timestamp,
-                    }
-                    : prev
-            );
+            if (response.ok) {
+                const data = await response.json();
+                console.log('Response added successfully:', data);
+                
+                setNewMessage("");
+                setSubmitSuccess(!submitSuccess); // Trigger re-fetch
+                alert('Response added successfully!');
+            } else {
+                let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                try {
+                    const errorData = await response.json();
+                    errorText = errorData.error || JSON.stringify(errorData);
+                } catch {
+                    errorText = await response.text();
+                }
+                setError(`Failed to add response: ${errorText}`);
+            }
+        } catch (err) {
+            console.error('Error adding response:', err);
+            setError('Failed to add response. Please try again.');
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
-            setReplyMessage("");
-            setReplySubmitting(false);
-        }, 1200);
+    const formatDate = (dateString: string) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
+    const handleDownloadAttachment = (attachment: string) => {
+        console.log('Downloading attachment:', attachment);
+        alert(`Downloading ${attachment}... (This would trigger a download in a real app)`);
+    };
+
+    if (loading) {
+        return (
+            <DashboardLayout user={user} loading={true}>
+                <div className="space-y-8 max-w-6xl mx-auto">
+                    <Skeleton className="h-10 w-64" />
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+                        <div className="space-y-6">
+                            <Skeleton className="h-8 w-3/4" />
+                            <Skeleton className="h-4 w-1/2" />
+                            <div className="space-y-4 pt-8">
+                                <Skeleton className="h-20 w-full" />
+                                <Skeleton className="h-20 w-full" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
     }
 
     return (
         <DashboardLayout user={user} loading={loading}>
-            <section className="bg-white p-6 rounded-lg shadow max-w-3xl mx-auto space-y-6">
+            <div className="space-y-8 max-w-6xl mx-auto">
+                {/* Back Button */}
                 <button
-                    onClick={() => router.back()}
-                    aria-label="Go back"
-                    className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-900"
+                    type="button"
+                    onClick={() => router.push('/dashboard/student/support')}
+                    className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 font-medium transition-colors duration-200"
+                    aria-label="Go back to support tickets"
                 >
                     <ArrowLeft size={18} />
-                    Back
+                    Back to Support Tickets
                 </button>
 
                 {error && (
-                    <Alert variant="destructive" className="flex items-start gap-2">
-                        <AlertTitle>Error</AlertTitle>
-                        <AlertDescription>{error}</AlertDescription>
+                    <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
+                        <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
+                        <div>
+                            <AlertTitle className="text-red-800">Error</AlertTitle>
+                            <AlertDescription className="text-red-700">{error}</AlertDescription>
+                        </div>
                     </Alert>
                 )}
 
-                {loading ? (
-                    <>
-                        <div className="h-10 w-64 rounded bg-gray-200 animate-pulse mb-4" />
-                        <div className="h-40 rounded bg-gray-200 animate-pulse" />
-                    </>
-                ) : ticket ? (
-                    <>
-                        <h1 className="text-3xl font-bold text-indigo-900 mb-2">{ticket.subject}</h1>
-
-                        <div className="flex items-center gap-4 mb-4 flex-wrap">
-                            {statusBadge(ticket.status)}
-                            <p className="text-sm text-gray-600">
-                                Created: {new Date(ticket.createdAt).toLocaleString()}
-                                {ticket.updatedAt && (
-                                    <>
-                                        <br />
-                                        Updated: {new Date(ticket.updatedAt).toLocaleString()}
-                                    </>
-                                )}
-                            </p>
+                {ticket ? (
+                    <div className="space-y-6">
+                        {/* Ticket Header */}
+                        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl p-8 text-white shadow-lg">
+                            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-3 mb-4 flex-wrap">
+                                        <StatusBadge status={ticket.status} />
+                                        <PriorityBadge priority={ticket.priority} />
+                                        <CategoryBadge category={ticket.category} />
+                                    </div>
+                                    <h1 className="text-3xl font-bold mb-2">{ticket.subject}</h1>
+                                    <div className="flex items-center gap-4 text-indigo-100 text-lg">
+                                        <span>Ticket #{ticket.id.slice(-8)}</span>
+                                        <span>•</span>
+                                        <span>Created {formatDate(ticket.createdAt)}</span>
+                                    </div>
+                                </div>
+                                <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-center">
+                                    <div className="text-2xl font-bold mb-1">{ticket.responses.length}</div>
+                                    <div className="text-indigo-100 text-sm">Responses</div>
+                                </div>
+                            </div>
                         </div>
 
-                        <p className="whitespace-pre-line text-gray-800 mb-6">{ticket.message}</p>
-
-                        {/* Replies Section */}
-                        <section className="space-y-4">
-                            <h2 className="text-xl font-semibold text-indigo-900">Replies</h2>
-
-                            {(!ticket.replies || ticket.replies.length === 0) && (
-                                <p className="text-gray-600 italic">No replies yet.</p>
-                            )}
-
-                            <ul className="space-y-4 max-h-96 overflow-y-auto border border-gray-200 rounded p-4 bg-gray-50">
-                                {ticket.replies?.map((reply) => (
-                                    <li
-                                        key={reply.id}
-                                        className={`p-3 rounded-lg shadow-sm ${reply.author === (user?.fullName || "You")
-                                                ? "bg-indigo-100 text-indigo-900 self-end"
-                                                : "bg-white text-gray-800"
-                                            }`}
-                                    >
-                                        <div className="flex justify-between items-center mb-1">
-                                            <span className="font-semibold">{reply.author}</span>
-                                            <time
-                                                dateTime={reply.timestamp}
-                                                className="text-xs text-gray-500"
-                                                title={new Date(reply.timestamp).toLocaleString()}
-                                            >
-                                                {new Date(reply.timestamp).toLocaleString()}
-                                            </time>
+                        {/* Main Content Grid */}
+                        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                            {/* Ticket Content */}
+                            <div className="lg:col-span-3 space-y-8">
+                                {/* Original Ticket Message */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+                                    <div className="flex items-start gap-4 mb-6">
+                                        <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center border-2 border-indigo-200">
+                                            <HelpCircle className="w-6 h-6 text-indigo-600" />
                                         </div>
-                                        <p className="whitespace-pre-line">{reply.message}</p>
-                                    </li>
-                                ))}
-                                <div ref={repliesEndRef} />
-                            </ul>
-                        </section>
+                                        <div className="flex-1">
+                                            <div className="flex items-center gap-3 mb-1">
+                                                <h2 className="text-xl font-bold text-gray-900">{user?.fullName || 'Student'}</h2>
+                                                <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200">Student</Badge>
+                                            </div>
+                                            <div className="flex items-center gap-2 text-gray-500 text-sm">
+                                                <Calendar className="w-4 h-4" />
+                                                <span>Created {formatDate(ticket.createdAt)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                        {/* Reply Form */}
-                        <form onSubmit={handleReplySubmit} className="mt-6 space-y-3">
-                            {replyError && (
-                                <Alert variant="destructive" className="flex items-start gap-2">
-                                    <AlertTitle>Error</AlertTitle>
-                                    <AlertDescription>{replyError}</AlertDescription>
-                                </Alert>
-                            )}
+                                    <div className="border-t border-gray-200 pt-6">
+                                        <div className="prose max-w-none text-gray-800 leading-relaxed whitespace-pre-line">
+                                            {ticket.message}
+                                        </div>
+                                        
+                                        {ticket.attachments && ticket.attachments.length > 0 && (
+                                            <div className="mt-6 pt-6 border-t border-gray-200">
+                                                <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
+                                                    <Paperclip className="w-4 h-4" />
+                                                    Attachments ({ticket.attachments.length})
+                                                </h4>
+                                                <div className="space-y-2">
+                                                    {ticket.attachments.map((attachment, index) => (
+                                                        <div 
+                                                            key={index} 
+                                                            className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer"
+                                                            onClick={() => handleDownloadAttachment(attachment)}
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                <FileText className="w-5 h-5 text-gray-400" />
+                                                                <span className="text-gray-700 text-sm">{attachment}</span>
+                                                            </div>
+                                                            <button 
+                                                                className="text-indigo-600 hover:text-indigo-800 text-sm font-medium"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleDownloadAttachment(attachment);
+                                                                }}
+                                                            >
+                                                                Download
+                                                            </button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </section>
 
-                            <label htmlFor="replyMessage" className="block font-semibold text-indigo-900">
-                                Your Reply
-                            </label>
-                            <textarea
-                                id="replyMessage"
-                                rows={4}
-                                value={replyMessage}
-                                onChange={(e) => setReplyMessage(e.target.value)}
-                                className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-600"
-                                placeholder="Write your reply here..."
-                                disabled={replySubmitting}
-                            />
+                                {/* Responses */}
+                                <section className="space-y-6">
+                                    <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                                        <MessageSquare className="w-5 h-5" />
+                                        Responses ({ticket.responses.length})
+                                    </h3>
 
+                                    {ticket.responses.length === 0 ? (
+                                        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-6 text-center">
+                                            <MessageSquare className="w-12 h-12 mx-auto mb-3 text-yellow-400" />
+                                            <p className="text-yellow-700">No responses yet. Support team will reply soon.</p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-6">
+                                            {ticket.responses.map((response, index) => (
+                                                <div 
+                                                    key={response.id} 
+                                                    className={`bg-white rounded-2xl shadow-sm border border-gray-100 p-6 ${
+                                                        response.senderRole === 'Student' ? 'border-l-4 border-l-indigo-500' : 'border-l-4 border-l-green-500'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-start gap-4 mb-4">
+                                                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                                                            response.senderRole === 'Student' 
+                                                                ? 'bg-indigo-100 border-2 border-indigo-200' 
+                                                                : 'bg-green-100 border-2 border-green-200'
+                                                        }`}>
+                                                            <User className={`w-5 h-5 ${
+                                                                response.senderRole === 'Student' ? 'text-indigo-600' : 'text-green-600'
+                                                            }`} />
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center gap-3 mb-1">
+                                                                <h4 className="font-bold text-gray-900">{response.senderName}</h4>
+                                                                <Badge className={
+                                                                    response.senderRole === 'Student' 
+                                                                        ? 'bg-indigo-100 text-indigo-800 border-indigo-200' 
+                                                                        : 'bg-green-100 text-green-800 border-green-200'
+                                                                }>
+                                                                    {response.senderRole}
+                                                                </Badge>
+                                                                {response.isInternal && (
+                                                                    <Badge className="bg-gray-100 text-gray-800 border-gray-200">Internal</Badge>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-2 text-gray-500 text-sm">
+                                                                <Clock className="w-3 h-3" />
+                                                                <span>{formatDate(response.createdAt)}</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="prose max-w-none text-gray-700 leading-relaxed whitespace-pre-line">
+                                                        {response.message}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </section>
+
+                                {/* Add Response Form */}
+                                {ticket.status !== 'closed' && ticket.status !== 'resolved' && (
+                                    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                        <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                                            <Send className="w-5 h-5" />
+                                            Add a Response
+                                        </h3>
+                                        <div className="space-y-4">
+                                            <Textarea
+                                                placeholder="Type your response here..."
+                                                value={newMessage}
+                                                onChange={(e) => setNewMessage(e.target.value)}
+                                                className="min-h-[120px]"
+                                                disabled={submitting}
+                                            />
+                                            <div className="flex justify-end">
+                                                <Button 
+                                                    onClick={handleSubmitResponse}
+                                                    disabled={submitting || !newMessage.trim()}
+                                                    className="bg-indigo-600 hover:bg-indigo-700"
+                                                >
+                                                    {submitting ? (
+                                                        <>Sending...</>
+                                                    ) : (
+                                                        <>
+                                                            <Send className="w-4 h-4 mr-2" />
+                                                            Send Response
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </section>
+                                )}
+                            </div>
+
+                            {/* Sidebar - Ticket Information */}
+                            <div className="space-y-6">
+                                {/* Ticket Actions */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                    <h3 className="font-semibold text-gray-900 mb-4">Ticket Actions</h3>
+                                    <div className="space-y-3">
+                                        <button 
+                                            className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-indigo-300 hover:bg-indigo-50 transition-all duration-200 text-left"
+                                            onClick={() => router.push('/dashboard/student/support')}
+                                        >
+                                            <ArrowLeft className="w-4 h-4 text-indigo-600" />
+                                            <div>
+                                                <div className="font-medium text-gray-900">Back to Tickets</div>
+                                                <div className="text-sm text-gray-600">View all support tickets</div>
+                                            </div>
+                                        </button>
+                                        
+                                        {ticket.status !== 'closed' && (
+                                            <button 
+                                                className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-green-300 hover:bg-green-50 transition-all duration-200 text-left"
+                                                onClick={() => {
+                                                    if (confirm('Mark this ticket as resolved?')) {
+                                                        // In a real app, this would call an API
+                                                        alert('Ticket marked as resolved (API integration needed)');
+                                                    }
+                                                }}
+                                            >
+                                                <Tag className="w-4 h-4 text-green-600" />
+                                                <div>
+                                                    <div className="font-medium text-gray-900">Mark as Resolved</div>
+                                                    <div className="text-sm text-gray-600">Close this ticket</div>
+                                                </div>
+                                            </button>
+                                        )}
+                                    </div>
+                                </section>
+
+                                {/* Ticket Information */}
+                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                    <h3 className="font-semibold text-gray-900 mb-4">Ticket Info</h3>
+                                    <div className="space-y-3 text-sm">
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Status:</span>
+                                            <StatusBadge status={ticket.status} />
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Priority:</span>
+                                            <PriorityBadge priority={ticket.priority} />
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Category:</span>
+                                            <CategoryBadge category={ticket.category} />
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Created:</span>
+                                            <span className="font-medium">{formatDate(ticket.createdAt)}</span>
+                                        </div>
+                                        {ticket.updatedAt && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Last Updated:</span>
+                                                <span className="font-medium">{formatDate(ticket.updatedAt)}</span>
+                                            </div>
+                                        )}
+                                        {ticket.lastReplyAt && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Last Reply:</span>
+                                                <span className="font-medium">{formatDate(ticket.lastReplyAt)}</span>
+                                            </div>
+                                        )}
+                                        {ticket.assignedTo && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Assigned To:</span>
+                                                <span className="font-medium">{ticket.assignedTo}</span>
+                                            </div>
+                                        )}
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Ticket ID:</span>
+                                            <span className="font-mono text-xs text-gray-500 break-all">{ticket.id}</span>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    !loading && !error && (
+                        <div className="text-center py-12">
+                            <HelpCircle className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                            <h3 className="text-lg font-semibold text-gray-900 mb-2">No Ticket Found</h3>
+                            <p className="text-gray-600 max-w-md mx-auto">
+                                The ticket you&apos;re looking for doesn&apos;t exist or you don&apos;t have permission to view it.
+                            </p>
                             <button
-                                type="submit"
-                                disabled={replySubmitting}
-                                className="inline-flex items-center gap-2 bg-indigo-600 text-white px-5 py-2 rounded hover:bg-indigo-700 transition disabled:opacity-50"
+                                onClick={() => router.push('/dashboard/student/support')}
+                                className="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 font-medium"
                             >
-                                <Send size={16} />
-                                {replySubmitting ? "Sending..." : "Send Reply"}
+                                Back to Support Tickets
                             </button>
-                        </form>
-                    </>
-                ) : null}
-            </section>
+                        </div>
+                    )
+                )}
+            </div>
         </DashboardLayout>
     );
 }

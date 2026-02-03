@@ -50,7 +50,7 @@ interface QuickLink {
     icon: JSX.Element;
     activeBg: string;
     inactiveBg: string;
-    category: "leadership" | "academic" | "resources" | "communication" | "support" | "premium";
+    category: "leaders-panel" | "academic" | "resources" | "communication" | "support" | "premium";
     description: string;
     badge?: string;
 }
@@ -61,14 +61,14 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
     const [isMobileOpen, setIsMobileOpen] = useState(false);
 
     const leaderLinks: QuickLink[] = [
-        // Leadership Tools
+        // Leader's Panel - Contains all remaining links
         {
             href: "/dashboard/leader/home",
             label: "Leader Dashboard",
             icon: <FaRocket className="text-xl lg:text-lg" />,
             activeBg: "from-purple-600 to-indigo-700",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "leadership",
+            category: "leaders-panel",
             description: "Leadership overview",
             badge: "NEW"
         },
@@ -78,17 +78,17 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             icon: <FaUserFriends className="text-xl lg:text-lg" />,
             activeBg: "from-blue-600 to-cyan-600",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "leadership",
+            category: "leaders-panel",
             description: "Real-time class activity",
             badge: "Live"
         },
         {
-            href: "/dashboard/leader/announcements",
-            label: "Class Announcement",
+            href: "/dashboard/leader/class-announcements",
+            label: "Class Announcements",
             icon: <FaBell className="text-xl lg:text-lg" />,
             activeBg: "from-emerald-600 to-teal-600",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "leadership",
+            category: "leaders-panel",
             description: "Send updates to class",
         },
         {
@@ -97,7 +97,7 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             icon: <FaUsers className="text-xl lg:text-lg" />,
             activeBg: "from-orange-600 to-amber-600",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "leadership",
+            category: "leaders-panel",
             description: "Create project teams",
         },
         {
@@ -106,12 +106,13 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             icon: <FaTasks className="text-xl lg:text-lg" />,
             activeBg: "from-green-600 to-lime-600",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "leadership",
+            category: "leaders-panel",
             description: "Manage group projects",
             badge: "3"
         },
 
-        // Academic Management
+        // Academic Management - COMMENTED OUT
+        /*
         {
             href: "/dashboard/leader/students",
             label: "All Students",
@@ -149,6 +150,7 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             category: "academic",
             description: "Performance insights",
         },
+        */
 
         // Communication
         {
@@ -157,21 +159,14 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             icon: <FaEnvelope className="text-xl lg:text-lg" />,
             activeBg: "from-cyan-600 to-blue-500",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "communication",
+            category: "leaders-panel",
             description: "Communicate with class",
             badge: "5"
         },
-        {
-            href: "/dashboard/leader/announcements",
-            label: "Announcements",
-            icon: <FaBullhorn className="text-xl lg:text-lg" />,
-            activeBg: "from-rose-600 to-pink-500",
-            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "communication",
-            description: "Class announcements",
-        },
+        // REMOVED DUPLICATE ANNOUNCEMENTS LINK HERE
 
-        // Resources & Support
+        // Resources & Support - COMMENTED OUT
+        /*
         {
             href: "/dashboard/leader/reports",
             label: "Reports",
@@ -190,13 +185,15 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             category: "resources",
             description: "Class materials",
         },
+        */
+
         {
             href: "/dashboard/leader/alerts",
             label: "Issue Alert",
             icon: <FaExclamationTriangle className="text-xl lg:text-lg" />,
             activeBg: "from-amber-600 to-yellow-600",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "support",
+            category: "leaders-panel",
             description: "Report concerns",
         },
         {
@@ -205,39 +202,201 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
             icon: <FaCalendarAlt className="text-xl lg:text-lg" />,
             activeBg: "from-indigo-800 to-purple-800",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "support",
+            category: "leaders-panel",
             description: "Schedule meetings",
             badge: "2"
         },
 
         // Premium Features
+        // {
+        //     href: "/dashboard/leader/performance",
+        //     label: "Performance Hub",
+        //     icon: <FaMedal className="text-xl lg:text-lg" />,
+        //     activeBg: "from-red-700 to-orange-700",
+        //     inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+        //     category: "leaders-panel",
+        //     description: "Advanced analytics",
+        // },
+        // {
+        //     href: "/dashboard/leader/settings",
+        //     label: "Class Settings",
+        //     icon: <FaCog className="text-xl lg:text-lg" />,
+        //     activeBg: "from-teal-800 to-emerald-800",
+        //     inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+        //     category: "leaders-panel",
+        //     description: "Manage preferences",
+        // },
+
+        /// STUDENT LINKS 
         {
-            href: "/dashboard/leader/performance",
-            label: "Performance Hub",
-            icon: <FaMedal className="text-xl lg:text-lg" />,
-            activeBg: "from-red-700 to-orange-700",
+            href: "/dashboard/leader/courses",
+            label: "My Courses",
+            icon: <FaBook className="text-xl lg:text-lg" />,
+            activeBg: "from-blue-600 to-cyan-600",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "premium",
-            description: "Advanced analytics",
+            category: "academic",
+            description: "Manage your courses",
         },
         {
-            href: "/dashboard/leader/settings",
-            label: "Class Settings",
-            icon: <FaCog className="text-xl lg:text-lg" />,
+            href: "/dashboard/leader/course-registration",
+            label: "Course Registration",
+            icon: <FaPenNib className="text-xl lg:text-lg" />,
+            activeBg: "from-emerald-600 to-teal-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "Register for new courses",
+        },
+        {
+            href: "/dashboard/leader/course-retake",
+            label: "Course Retake",
+            icon: <FaRedoAlt className="text-xl lg:text-lg" />,
+            activeBg: "from-orange-600 to-amber-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "Retake previous courses",
+        },
+        {
+            href: "/dashboard/leader/schedule",
+            label: "Class Schedule",
+            icon: <FaCalendarAlt className="text-xl lg:text-lg" />,
+            activeBg: "from-green-600 to-lime-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "View your timetable",
+        },
+        {
+            href: "/dashboard/leader/messages",
+            label: "Messages",
+            icon: <FaEnvelope className="text-xl lg:text-lg" />,
+            activeBg: "from-yellow-600 to-orange-500",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "communication",
+            description: "Communicate with faculty",
+            badge: "3"
+        },
+        {
+            href: "/dashboard/leader/assignments",
+            label: "Assignments",
+            icon: <FaClipboardList className="text-xl lg:text-lg" />,
+            activeBg: "from-purple-600 to-pink-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "Submit and track work",
+            badge: "2"
+        },
+        {
+            href: "/dashboard/leader/grades",
+            label: "Grades & Results",
+            icon: <FaFileAlt className="text-xl lg:text-lg" />,
+            activeBg: "from-pink-600 to-rose-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "Check your performance",
+        },
+        {
+            href: "/dashboard/leader/analytics",
+            label: "Progress Analytics",
+            icon: <FaChartLine className="text-xl lg:text-lg" />,
+            activeBg: "from-red-600 to-pink-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "Detailed insights",
+        },
+        {
+            href: "/dashboard/leader/support",
+            label: "Student Support",
+            icon: <FaShieldAlt className="text-xl lg:text-lg" />,
+            activeBg: "from-cyan-600 to-blue-500",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "support",
+            description: "Get help and guidance",
+        },
+        {
+            href: "/dashboard/leader/profile",
+            label: "My Profile",
+            icon: <FaUserGraduate className="text-xl lg:text-lg" />,
+            activeBg: "from-rose-600 to-pink-500",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "leaders-panel",
+            description: "Manage your account",
+        },
+        {
+            href: "/dashboard/leader/transcript",
+            label: "Academic Transcript",
+            icon: <FaFileSignature className="text-xl lg:text-lg" />,
+            activeBg: "from-indigo-700 to-purple-700",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "resources",
+            description: "Official documents",
+        },
+        {
+            href: "/dashboard/leader/exam-report",
+            label: "Exam Reports",
+            icon: <FaFileInvoice className="text-xl lg:text-lg" />,
+            activeBg: "from-teal-700 to-emerald-700",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "resources",
+            description: "Exam performance",
+        },
+        {
+            href: "/dashboard/leader/fees",
+            label: "Fees & Payments",
+            icon: <FaFileInvoiceDollar className="text-xl lg:text-lg" />,
+            activeBg: "from-amber-600 to-yellow-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "resources",
+            description: "Financial management",
+        },
+        {
+            href: "/dashboard/leader/library",
+            label: "Digital Library",
+            icon: <FaBookOpen className="text-xl lg:text-lg" />,
+            activeBg: "from-indigo-800 to-purple-800",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "resources",
+            description: "Learning resources",
+        },
+        {
+            href: "/dashboard/leader/announcements",
+            label: "Announcements",
+            icon: <FaBullhorn className="text-xl lg:text-lg" />,
+            activeBg: "from-red-700 to-orange-700",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "communication",
+            description: "Latest updates",
+        },
+        {
+            href: "/dashboard/leader/career",
+            label: "Career Services",
+            icon: <FaBriefcase className="text-xl lg:text-lg" />,
             activeBg: "from-teal-800 to-emerald-800",
             inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
-            category: "premium",
-            description: "Manage preferences",
+            category: "support",
+            description: "Career guidance",
+        },
+        {
+            href: "/dashboard/leader/attendance",
+            label: "Attendance Tracker",
+            icon: <FaUserCheck className="text-xl lg:text-lg" />,
+            activeBg: "from-lime-600 to-green-600",
+            inactiveBg: "bg-white/90 backdrop-blur-sm border border-gray-200/60",
+            category: "academic",
+            description: "Attendance records",
         },
     ];
 
     const categories = {
-        leadership: { name: "Leadership", icon: <FaRocket className="text-[10px]" />, color: "from-purple-500 to-pink-500" },
+        "leaders-panel": { name: "Leader's Panel", icon: <FaRocket className="text-[10px]" />, color: "from-purple-500 to-pink-500" },
+        premium: { name: "Premium", icon: <FaStar className="text-[10px]" />, color: "from-purple-500 to-pink-500" },
         academic: { name: "Academic", icon: <FaGraduationCap className="text-[10px]" />, color: "from-blue-500 to-cyan-500" },
-        communication: { name: "Communication", icon: <FaComments className="text-[10px]" />, color: "from-amber-500 to-orange-500" },
         resources: { name: "Resources", icon: <FaBookOpen className="text-[10px]" />, color: "from-emerald-500 to-teal-500" },
+        communication: { name: "Communication", icon: <FaComments className="text-[10px]" />, color: "from-amber-500 to-orange-500" },
         support: { name: "Support", icon: <FaHeadset className="text-[10px]" />, color: "from-cyan-500 to-blue-500" },
-        premium: { name: "Premium", icon: <FaStar className="text-[10px]" />, color: "from-red-500 to-orange-500" },
+        // "academic": { name: "Academic", icon: <FaGraduationCap className="text-[10px]" />, color: "from-blue-500 to-cyan-500" },
+        // "communication": { name: "Communication", icon: <FaComments className="text-[10px]" />, color: "from-amber-500 to-orange-500" },
+        // "resources": { name: "Resources", icon: <FaBookOpen className="text-[10px]" />, color: "from-emerald-500 to-teal-500" },
+        // "support": { name: "Support", icon: <FaHeadset className="text-[10px]" />, color: "from-cyan-500 to-blue-500" },
+        // "premium": { name: "Premium", icon: <FaStar className="text-[10px]" />, color: "from-red-500 to-orange-500" },
     };
 
     const groupedLinks = leaderLinks.reduce((acc, link) => {
@@ -268,7 +427,7 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
                             <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white font-bold text-sm">
                                 <div className="relative w-10 h-10">
                                     <Image
-                                        src="/icon.png"
+                                        src="/uoh.png"
                                         alt="School Logo"
                                         width={40}
                                         height={40}
@@ -287,10 +446,10 @@ export default function QuickLinks({ userRole }: { userRole?: string }) {
                     </div>
                 ) : (
                     <div className="flex justify-center">
-                        <div className="w-8 h-8 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">
+                        <div className="w-8 h-8 bg-gradient-to-r flex items-center justify-center text-white font-bold text-xs">
                             <div className="relative w-10 h-10">
                                 <Image
-                                    src="/icon.png"
+                                    src="/uoh.png"
                                     alt="School Logo"
                                     width={40}
                                     height={40}

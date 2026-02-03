@@ -38,93 +38,6 @@ interface CourseDetail {
     }[];
 }
 
-// Dummy data for demo purposes
-const dummyCourseDetails: Record<string, CourseDetail> = {
-    "course-uuid-1": {
-        id: "course-uuid-1",
-        code: "CS101",
-        name: "Computer Science 101",
-        instructor: "Dr. Smith",
-        instructorAvatarUrl: "https://randomuser.me/api/portraits/men/32.jpg",
-        instructorEmail: "smith@university.edu",
-        creditHours: 3,
-        currentGrade: 92.5,
-        semester: "Fall 2024",
-        description: "Introduction to computer science fundamentals including programming, algorithms, and data structures. This course covers basic programming concepts and problem-solving techniques.",
-        assignments: [
-            { 
-                id: "a1", 
-                title: "Project Proposal", 
-                dueDate: "2025-08-20", 
-                status: "pending",
-                description: "Submit a 2-page proposal for your final project",
-                points: 100,
-                submitted: false
-            },
-            { 
-                id: "a2", 
-                title: "Final Exam", 
-                dueDate: "2025-09-15", 
-                status: "pending",
-                description: "Comprehensive final examination covering all course materials",
-                points: 200,
-                submitted: false
-            },
-            { 
-                id: "a3", 
-                title: "Homework 4", 
-                dueDate: "2025-08-10", 
-                status: "completed",
-                description: "Data structures and algorithms practice problems",
-                points: 50,
-                submitted: true
-            },
-        ],
-        resources: [
-            { id: "r1", title: "Course Textbook", type: "book" },
-            { id: "r2", title: "Lecture Slides Week 1-4", type: "pdf" },
-            { id: "r3", title: "Programming Tutorial Videos", type: "video" },
-            { id: "r4", title: "Online Compiler", type: "link" },
-        ],
-    },
-    "course-uuid-2": {
-        id: "course-uuid-2",
-        code: "MATH201",
-        name: "Advanced Mathematics",
-        instructor: "Prof. Jane",
-        instructorAvatarUrl: "https://randomuser.me/api/portraits/women/44.jpg",
-        instructorEmail: "jane@university.edu",
-        creditHours: 4,
-        currentGrade: 87,
-        semester: "Fall 2024",
-        description: "Advanced mathematical concepts including calculus, linear algebra, and differential equations.",
-        assignments: [
-            { 
-                id: "a3", 
-                title: "Homework 5", 
-                dueDate: "2025-08-18", 
-                status: "completed",
-                description: "Linear algebra problem set",
-                points: 75,
-                submitted: true
-            },
-            { 
-                id: "a4", 
-                title: "Midterm Exam", 
-                dueDate: "2025-08-25", 
-                status: "pending",
-                description: "Midterm examination covering chapters 1-5",
-                points: 150,
-                submitted: false
-            },
-        ],
-        resources: [
-            { id: "r5", title: "Mathematics Textbook", type: "book" },
-            { id: "r6", title: "Practice Problems PDF", type: "pdf" },
-        ],
-    },
-};
-
 function StatusBadge({ status }: { status: Assignment["status"] }) {
     switch (status) {
         case "pending":
@@ -153,28 +66,22 @@ function StatusBadge({ status }: { status: Assignment["status"] }) {
 
 function ResourceIcon({ type }: { type: string }) {
     switch (type) {
-        case "book":
-            return <BookOpen className="w-4 h-4 text-blue-500" />;
-        case "pdf":
-            return <FileText className="w-4 h-4 text-red-500" />;
-        case "video":
-            return <Download className="w-4 h-4 text-purple-500" />;
-        case "link":
-            return <Users className="w-4 h-4 text-green-500" />;
-        default:
-            return <FileText className="w-4 h-4 text-gray-500" />;
+        case "book": return <BookOpen className="w-4 h-4 text-blue-500" />;
+        case "pdf": return <FileText className="w-4 h-4 text-red-500" />;
+        case "video": return <Download className="w-4 h-4 text-purple-500" />;
+        case "link": return <Users className="w-4 h-4 text-green-500" />;
+        default: return <FileText className="w-4 h-4 text-gray-500" />;
     }
 }
 
 export default function CourseDetailPage() {
     const params = useParams();
-    const courseIdParam = params?.id;
-    const courseId = Array.isArray(courseIdParam) ? courseIdParam[0] : courseIdParam ?? "";
+    const courseId = params?.id as string;
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [course, setCourse] = useState<CourseDetail | null>(null);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; id: string } | null>(null);
 
     useEffect(() => {
         const storedUser = localStorage.getItem("user");
@@ -182,18 +89,28 @@ export default function CourseDetailPage() {
     }, []);
 
     useEffect(() => {
-        setLoading(true);
-        setError(null);
+        const fetchCourseDetails = async () => {
+            if (!courseId) return;
+            
+            try {
+                setLoading(true);
+                // Real API call to your route.ts
+                const response = await fetch(`/api/students/courses/course-details/${courseId}`);
+                
+                if (!response.ok) {
+                    throw new Error(response.status === 404 ? "Course details not found." : "Failed to load course.");
+                }
 
-        setTimeout(() => {
-            if (dummyCourseDetails[courseId]) {
-                setCourse(dummyCourseDetails[courseId]);
-                setLoading(false);
-            } else {
-                setError("Course not found.");
+                const data = await response.json();
+                setCourse(data);
+            } catch (err) {
+                setError(err instanceof Error ? err.message : "An unexpected error occurred.");
+            } finally {
                 setLoading(false);
             }
-        }, 1000);
+        };
+
+        fetchCourseDetails();
     }, [courseId]);
 
     const getGradeColor = (grade: number) => {
@@ -227,10 +144,8 @@ export default function CourseDetailPage() {
                             <div className="lg:col-span-2 space-y-6">
                                 <Skeleton className="h-8 w-48" />
                                 <Skeleton className="h-32 rounded-xl" />
-                                <Skeleton className="h-32 rounded-xl" />
                             </div>
                             <div className="space-y-6">
-                                <Skeleton className="h-40 rounded-xl" />
                                 <Skeleton className="h-40 rounded-xl" />
                             </div>
                         </div>
@@ -253,7 +168,7 @@ export default function CourseDetailPage() {
                                 </div>
                                 <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 min-w-48">
                                     <div className="text-center">
-                                        <div className="text-2xl font-bold mb-1">{course.currentGrade.toFixed(1)}%</div>
+                                        <div className="text-2xl font-bold mb-1">{course.currentGrade}%</div>
                                         <div className="text-blue-100 text-sm">Current Grade</div>
                                     </div>
                                 </div>
@@ -262,207 +177,88 @@ export default function CourseDetailPage() {
 
                         {/* Main Content Grid */}
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                            {/* Left Column - Assignments & Resources */}
                             <div className="lg:col-span-2 space-y-8">
-                                {/* Instructor Information */}
+                                {/* Instructor Section */}
                                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                     <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-4">
                                         <User className="w-5 h-5 text-blue-600" />
                                         Instructor
                                     </h2>
                                     <div className="flex items-center gap-4">
-                                        {course.instructorAvatarUrl ? (
-                                            <img
-                                                src={course.instructorAvatarUrl}
-                                                alt={`${course.instructor} avatar`}
-                                                className="w-16 h-16 rounded-full object-cover border-2 border-blue-200"
-                                                loading="lazy"
-                                            />
-                                        ) : (
-                                            <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center border-2 border-blue-200">
+                                        <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center border-2 border-blue-200 overflow-hidden">
+                                            {course.instructorAvatarUrl ? (
+                                                <img src={course.instructorAvatarUrl} alt={course.instructor} className="w-full h-full object-cover" />
+                                            ) : (
                                                 <User className="w-8 h-8 text-blue-600" />
-                                            </div>
-                                        )}
+                                            )}
+                                        </div>
                                         <div>
                                             <h3 className="font-semibold text-gray-900 text-lg">{course.instructor}</h3>
-                                            <p className="text-gray-600">Course Instructor</p>
-                                            {course.instructorEmail && (
-                                                <p className="text-blue-600 text-sm mt-1">{course.instructorEmail}</p>
-                                            )}
+                                            <p className="text-gray-600 text-sm">{course.instructorEmail}</p>
                                         </div>
                                     </div>
                                 </section>
 
-                                {/* Upcoming Assignments */}
+                                {/* Assignments Section */}
                                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                     <div className="flex items-center justify-between mb-6">
                                         <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
                                             <Calendar className="w-5 h-5 text-amber-600" />
                                             Upcoming Assignments
                                         </h2>
-                                        <Badge variant="secondary" className="bg-amber-50 text-amber-700">
-                                            {pendingAssignments.length} Pending
-                                        </Badge>
                                     </div>
-                                    
                                     {pendingAssignments.length === 0 ? (
-                                        <div className="text-center py-8 text-gray-500">
-                                            <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                                            <p>No upcoming assignments.</p>
-                                        </div>
+                                        <p className="text-gray-500 italic text-center py-4">No pending assignments found.</p>
                                     ) : (
                                         <div className="space-y-4">
                                             {pendingAssignments.map((assignment) => (
-                                                <div
-                                                    key={assignment.id}
-                                                    className="border border-amber-200 rounded-xl p-4 bg-amber-50 hover:bg-amber-100 transition-all duration-200"
-                                                >
-                                                    <div className="flex items-start justify-between mb-3">
-                                                        <div className="flex-1">
-                                                            <h3 className="font-semibold text-gray-900 text-lg mb-1">
-                                                                {assignment.title}
-                                                            </h3>
-                                                            {assignment.description && (
-                                                                <p className="text-gray-600 text-sm mb-2">
-                                                                    {assignment.description}
-                                                                </p>
-                                                            )}
-                                                            <div className="flex items-center gap-4 text-sm">
-                                                                <div className="flex items-center gap-1 text-gray-600">
-                                                                    <Calendar className="w-4 h-4" />
-                                                                    Due: {new Date(assignment.dueDate).toLocaleDateString()}
-                                                                </div>
-                                                                {assignment.points && (
-                                                                    <div className="text-gray-600">
-                                                                        Points: {assignment.points}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </div>
+                                                <div key={assignment.id} className="border border-gray-100 rounded-xl p-4 hover:bg-gray-50 transition-colors">
+                                                    <div className="flex justify-between items-start mb-2">
+                                                        <h3 className="font-semibold text-gray-900">{assignment.title}</h3>
                                                         <StatusBadge status={assignment.status} />
                                                     </div>
-                                                    <button className="w-full bg-white border border-amber-300 text-amber-700 rounded-lg py-2 px-4 hover:bg-amber-200 transition-all duration-200 font-medium flex items-center justify-center gap-2">
-                                                        <Upload className="w-4 h-4" />
-                                                        Submit Assignment
+                                                    <p className="text-sm text-gray-500 mb-4">Due: {assignment.dueDate}</p>
+                                                    <button className="w-full flex items-center justify-center gap-2 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                                                        <Upload size={16} /> Submit
                                                     </button>
                                                 </div>
                                             ))}
                                         </div>
                                     )}
                                 </section>
-
-                                {/* Completed Assignments */}
-                                {completedAssignments.length > 0 && (
-                                    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                                        <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
-                                            <CheckCircle2 className="w-5 h-5 text-green-600" />
-                                            Completed Assignments
-                                        </h2>
-                                        <div className="space-y-3">
-                                            {completedAssignments.map((assignment) => (
-                                                <div
-                                                    key={assignment.id}
-                                                    className="border border-green-200 rounded-xl p-4 bg-green-50 hover:border-green-300 transition-all duration-200"
-                                                >
-                                                    <div className="flex items-center justify-between">
-                                                        <div>
-                                                            <h3 className="font-semibold text-gray-900">
-                                                                {assignment.title}
-                                                            </h3>
-                                                            <p className="text-gray-600 text-sm">
-                                                                Submitted on {new Date(assignment.dueDate).toLocaleDateString()}
-                                                            </p>
-                                                        </div>
-                                                        <StatusBadge status={assignment.status} />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </section>
-                                )}
                             </div>
 
-                            {/* Right Column - Course Info & Resources */}
+                            {/* Sidebar Info */}
                             <div className="space-y-8">
-                                {/* Course Information */}
                                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                     <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
                                         <BarChart3 className="w-5 h-5 text-purple-600" />
-                                        Course Information
+                                        Course Stats
                                     </h2>
                                     <div className="space-y-4">
-                                        <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                            <span className="text-gray-600">Course Code</span>
-                                            <span className="font-semibold text-gray-900">{course.code}</span>
+                                        <div className="flex justify-between border-b pb-2">
+                                            <span className="text-gray-500">Credits</span>
+                                            <span className="font-medium">{course.creditHours}</span>
                                         </div>
-                                        <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                            <span className="text-gray-600">Credit Hours</span>
-                                            <span className="font-semibold text-gray-900">{course.creditHours}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                            <span className="text-gray-600">Current Grade</span>
-                                            <span className={`font-semibold ${getGradeColor(course.currentGrade)}`}>
-                                                {course.currentGrade.toFixed(1)}%
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center py-2">
-                                            <span className="text-gray-600">Semester</span>
-                                            <span className="font-semibold text-gray-900">{course.semester}</span>
+                                        <div className="flex justify-between border-b pb-2">
+                                            <span className="text-gray-500">Grade</span>
+                                            <span className={`font-bold ${getGradeColor(course.currentGrade)}`}>{course.currentGrade}%</span>
                                         </div>
                                     </div>
                                 </section>
 
-                                {/* Course Resources */}
                                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                     <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
                                         <BookOpen className="w-5 h-5 text-blue-600" />
-                                        Course Resources
-                                    </h2>
-                                    
-                                    {course.resources && course.resources.length > 0 ? (
-                                        <div className="space-y-3">
-                                            {course.resources.map((resource) => (
-                                                <div
-                                                    key={resource.id}
-                                                    className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-all duration-200"
-                                                >
-                                                    <ResourceIcon type={resource.type} />
-                                                    <span className="font-medium text-gray-900 flex-1">
-                                                        {resource.title}
-                                                    </span>
-                                                    <Download className="w-4 h-4 text-gray-400" />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <div className="text-center py-6 text-gray-500">
-                                            <BookOpen className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                                            <p>No resources available.</p>
-                                        </div>
-                                    )}
-                                </section>
-
-                                {/* Quick Actions */}
-                                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
-                                        <Award className="w-5 h-5 text-green-600" />
-                                        Quick Actions
+                                        Resources
                                     </h2>
                                     <div className="space-y-3">
-                                        <button className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all duration-200">
-                                            <div className="font-medium text-gray-900">View Course Syllabus</div>
-                                            <div className="text-sm text-gray-600">Download course outline and schedule</div>
-                                        </button>
-                                        
-                                        <button className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-green-300 hover:bg-green-50 transition-all duration-200">
-                                            <div className="font-medium text-gray-900">Contact Instructor</div>
-                                            <div className="text-sm text-gray-600">Send message to {course.instructor}</div>
-                                        </button>
-                                        
-                                        <button className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-purple-300 hover:bg-purple-50 transition-all duration-200">
-                                            <div className="font-medium text-gray-900">Course Forum</div>
-                                            <div className="text-sm text-gray-600">Discuss with classmates</div>
-                                        </button>
+                                        {course.resources?.map((res) => (
+                                            <a key={res.id} href={res.url} target="_blank" className="flex items-center gap-3 p-3 rounded-lg border hover:bg-blue-50 transition-colors">
+                                                <ResourceIcon type={res.type} />
+                                                <span className="text-sm font-medium">{res.title}</span>
+                                            </a>
+                                        )) || <p className="text-gray-400 text-sm">No resources listed.</p>}
                                     </div>
                                 </section>
                             </div>

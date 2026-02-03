@@ -4,191 +4,251 @@ import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/leader/DashboardLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Mail, Phone, MapPin, Calendar, User, BookOpen, GraduationCap } from "lucide-react";
+import StudentIDCard from "@/components/student/StudentIDCard";
 
-interface Teacher {
+interface Student {
+    id: string;
     fullName: string;
-    role: "teacher";
-    profilePicture?: string;
-    employeeId: string;
-    department: string;
     email: string;
+    studentId: string;
+    universityId: string;
+    department: string;
+    program: string;
+    academicYear: string;
+    enrollmentDate: string;
+    gpa: number;
+    standing: string;
     phone?: string;
-    officeRoom?: string;
-    officeHours?: string;
-    academicTitle?: string;
-    bio?: string;
+    address?: string;
+    dob?: string;
+    profilePicture?: string;
+    attendancePercentage: number;
+    semesterProgress: number;
 }
 
-const dummyTeacher: Teacher = {
-    fullName: "Dr. Sarah Williams",
-    role: "teacher",
-    profilePicture: "/avatars/sarah-williams.jpg",
-    employeeId: "EMP-TH56789",
-    department: "Physics Department",
-    email: "sarah.williams@university.edu",
-    phone: "+252 61 987 6543",
-    officeRoom: "Room 212, Science Building",
-    officeHours: "Tue/Thu 10am - 12pm",
-    academicTitle: "Dr.",
-    bio: "Enthusiastic physics lecturer specializing in quantum mechanics.",
-};
-
-function TeacherIDCard({ teacher }: { teacher: Teacher }) {
-    return (
-        <div
-            className="max-w-sm border rounded-lg shadow-lg p-6 relative bg-gradient-to-br from-indigo-600 to-indigo-400 text-white font-sans"
-            style={{ width: "360px", minHeight: "280px" }}
-        >
-            {/* University Logo */}
-            <div className="absolute top-4 left-4">
-                <img
-                    src="/favicon.ico"
-                    alt="University Logo"
-                    style={{ width: 56, height: 56 }}
-                    loading="lazy"
-                />
-            </div>
-
-            {/* Teacher Photo */}
-            <div className="absolute top-4 right-4 border-4 border-white rounded-full overflow-hidden w-24 h-24">
-                <img
-                    src={teacher.profilePicture || "/avatars/default-avatar.png"}
-                    alt={`${teacher.fullName} profile`}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                />
-            </div>
-
-            {/* Text Content */}
-            <div className="mt-16">
-                <h2 className="text-2xl font-bold leading-tight break-words">
-                    {teacher.academicTitle ? `${teacher.academicTitle} ` : ""}
-                    {teacher.fullName}
-                </h2>
-                <p className="text-sm italic mb-3 break-words max-w-full">
-                    {teacher.department || "Department info not available"}
-                </p>
-
-                <p className="text-sm break-words max-w-full">
-                    <strong>ID:</strong> {teacher.employeeId || "N/A"}
-                </p>
-                {teacher.officeRoom && (
-                    <p className="text-sm break-words max-w-full">
-                        <strong>Office:</strong> {teacher.officeRoom}
-                    </p>
-                )}
-                {teacher.officeHours && (
-                    <p className="text-sm break-words max-w-full">
-                        <strong>Office Hours:</strong> {teacher.officeHours}
-                    </p>
-                )}
-                <p className="text-xs mt-6 italic max-w-full">University of Hargeisa</p>
-            </div>
-        </div>
-    );
-}
-
-export default function TeacherProfilePage() {
+export default function StudentProfilePage() {
     const [loading, setLoading] = useState(true);
-    const [teacher, setTeacher] = useState<Teacher | null>(null);
+    const [student, setStudent] = useState<Student | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [user, setUser] = useState<{
+        id: string;
+        email: string; fullName: string; role: string; profilePicture?: string
+    } | null>(null);
 
     useEffect(() => {
-        // Simulate getting teacher from localStorage or API
-        const storedTeacher = localStorage.getItem("teacher");
-        if (storedTeacher) {
+        async function loadStudentData() {
             try {
-                const parsedTeacher = JSON.parse(storedTeacher);
-                setTeacher({
-                    ...dummyTeacher,
-                    fullName: parsedTeacher.fullName || dummyTeacher.fullName,
-                    profilePicture: parsedTeacher.profilePicture || dummyTeacher.profilePicture,
-                    email: parsedTeacher.email || dummyTeacher.email,
-                    employeeId: parsedTeacher.employeeId || dummyTeacher.employeeId,
-                    department: parsedTeacher.department || dummyTeacher.department,
-                    phone: parsedTeacher.phone || dummyTeacher.phone,
-                    officeRoom: parsedTeacher.officeRoom || dummyTeacher.officeRoom,
-                    officeHours: parsedTeacher.officeHours || dummyTeacher.officeHours,
-                    academicTitle: parsedTeacher.academicTitle || dummyTeacher.academicTitle,
-                    bio: parsedTeacher.bio || dummyTeacher.bio,
+                const storedUser = localStorage.getItem("user");
+                const token = localStorage.getItem("auth-token");
+
+                if (!storedUser) {
+                    setError("Please log in first");
+                    setLoading(false);
+                    return;
+                }
+
+                const parsedUser = JSON.parse(storedUser);
+                setUser(parsedUser);
+
+                if (token) {
+                    const response = await fetch('/api/leader/me', {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json',
+                        },
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+
+                        const studentData: Student = {
+                            id: data.id || parsedUser.id,
+                            fullName: data.fullName || parsedUser.fullName || "N/A",
+                            profilePicture: data.profileImage || data.profilePicture || parsedUser.profilePicture,
+                            email: data.email || parsedUser.email,
+                            phone: data.phone || data.phoneNumber || "Not Provided",
+                            address: data.address || "Not Provided",
+                            // dob: data.dateOfBirth || data.dob || undefined,
+                            studentId: data.leaderId || data.leaderId || data.leaderId || "N/A",
+                            universityId: data.universityId || data.studentNumber || "N/A",
+                            department: data.department || "General Science",
+                            program: data.program || (data.currentSemester !== "Not Set" ? data.currentSemester : "Undergraduate"),
+                            enrollmentDate: data.enrollmentDate || "2026-01-31",
+                            academicYear: String(data.academicYear || data.enrollmentYear || "2026"),
+                            gpa: data.gpa ? parseFloat(data.gpa) : 3.8,
+                            standing: data.standing || "Good Standing",
+                            attendancePercentage: typeof data.attendancePercentage === "number" ? data.attendancePercentage : 100,
+                            semesterProgress: typeof data.semesterProgress === "number" ? data.semesterProgress : 100,
+                        };
+
+                        setStudent(studentData);
+                        setLoading(false);
+                        return;
+                    }
+                }
+
+                // Fallback
+                setStudent({
+                    id: parsedUser.id || "N/A",
+                    fullName: parsedUser.fullName || "N/A",
+                    email: parsedUser.email || "N/A",
+                    studentId: parsedUser.studentNumber || "N/A",
+                    universityId: "N/A",
+                    department: parsedUser.department || "N/A",
+                    program: "N/A",
+                    enrollmentDate: new Date().toISOString(),
+                    academicYear: "2026",
+                    gpa: 3.8,
+                    standing: "Active",
+                    attendancePercentage: 100,
+                    semesterProgress: 100
                 });
-            } catch {
-                setError("Failed to parse teacher info.");
+
+            } catch (err) {
+                setError("Failed to sync profile data");
+            } finally {
+                setLoading(false);
             }
-        } else {
-            setTeacher(dummyTeacher);
         }
-        setLoading(false);
+        loadStudentData();
     }, []);
 
     return (
-        <DashboardLayout
-            user={
-                teacher
-                    ? { fullName: teacher.fullName, role: teacher.role, profilePicture: teacher.profilePicture }
-                    : null
-            }
-            loading={loading}
-        >
-            <section className="bg-white p-8 rounded-lg shadow max-w-5xl mx-auto space-y-6">
-                <h1 className="text-3xl font-bold text-indigo-900 mb-6">Teacher Profile</h1>
+        <DashboardLayout user={user} loading={loading}>
+            <div className="space-y-8">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="text-3xl font-bold text-gray-900">Student Profile</h1>
+                        <p className="text-gray-600 mt-1">View and manage your academic information</p>
+                    </div>
+                    <Badge variant="secondary" className="bg-blue-50 text-blue-700 text-sm py-1 px-3">
+                        Student Account
+                    </Badge>
+                </div>
 
                 {error && (
-                    <Alert variant="destructive" className="flex items-start gap-2">
-                        <AlertTitle>Error</AlertTitle>
-                        <AlertDescription>{error}</AlertDescription>
+                    <Alert variant="destructive" className="bg-red-50 border-red-200">
+                        <AlertTitle className="text-red-800">Error</AlertTitle>
+                        <AlertDescription className="text-red-700">{error}</AlertDescription>
                     </Alert>
                 )}
 
                 {loading ? (
-                    <Skeleton className="h-48 w-80 mx-auto" />
-                ) : teacher ? (
-                    <div className="flex flex-col md:flex-row gap-12">
-                        {/* Left: Info List */}
-                        <div className="flex-1 text-gray-700 space-y-3">
-                            <p>
-                                <strong>Name:</strong>{" "}
-                                {teacher.academicTitle ? `${teacher.academicTitle} ` : ""}
-                                {teacher.fullName}
-                            </p>
-                            <p>
-                                <strong>Employee ID:</strong> {teacher.employeeId}
-                            </p>
-                            <p>
-                                <strong>Department:</strong> {teacher.department}
-                            </p>
-                            <p>
-                                <strong>Email:</strong> {teacher.email}
-                            </p>
-                            {teacher.phone && (
-                                <p>
-                                    <strong>Phone:</strong> {teacher.phone}
-                                </p>
-                            )}
-                            {teacher.officeRoom && (
-                                <p>
-                                    <strong>Office Room:</strong> {teacher.officeRoom}
-                                </p>
-                            )}
-                            {teacher.officeHours && (
-                                <p>
-                                    <strong>Office Hours:</strong> {teacher.officeHours}
-                                </p>
-                            )}
-                            {teacher.bio && (
-                                <p>
-                                    <strong>Bio:</strong> {teacher.bio}
-                                </p>
-                            )}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div className="lg:col-span-2 space-y-6"><Skeleton className="h-96 w-full" /></div>
+                        <Skeleton className="h-80 w-full" />
+                    </div>
+                ) : student ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div className="lg:col-span-2 space-y-8">
+                            {/* Personal Information */}
+                            <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
+                                    <User className="w-5 h-5 text-blue-600" /> Personal Information
+                                </h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Full Name</label>
+                                        <p className="text-gray-900 font-semibold">{student.fullName}</p>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Student ID</label>
+                                        <p className="text-gray-900 font-semibold">{student.studentId}</p>
+                                    </div>
+                                    {/* <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Date of Birth</label>
+                                        <p className="text-gray-900 font-semibold">{student.dob ? new Date(student.dob).toLocaleDateString() : "Not specified"}</p>
+                                    </div> */}
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Academic Year</label>
+                                        <div className="flex items-center gap-2">
+                                            <Calendar className="w-4 h-4 text-gray-400" />
+                                            <p className="text-gray-900 font-semibold">{student.academicYear}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Academic Information */}
+                            <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
+                                    <GraduationCap className="w-5 h-5 text-purple-600" /> Academic Information
+                                </h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Department</label>
+                                        <div className="flex items-center gap-2">
+                                            <BookOpen className="w-4 h-4 text-purple-500" />
+                                            <p className="text-gray-900 font-semibold">{student.department}</p>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Program</label>
+                                        <p className="text-gray-900 font-semibold">{student.program}</p>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Enrollment Date</label>
+                                        <p className="text-gray-900 font-semibold">{new Date(student.enrollmentDate).toLocaleDateString()}</p>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Current GPA</label>
+                                        <div className="flex items-center gap-2">
+                                            <div className="bg-blue-100 text-blue-800 px-2 py-1 rounded-md text-sm font-bold">
+                                                {student.gpa.toFixed(2)}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Contact Information */}
+                            <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
+                                    <Mail className="w-5 h-5 text-green-600" /> Contact Information
+                                </h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Email Address</label>
+                                        <div className="flex items-center gap-2">
+                                            <Mail className="w-4 h-4 text-green-500" />
+                                            <p className="text-green-600 font-semibold">{student.email}</p>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-sm font-medium text-gray-500">Phone Number</label>
+                                        <div className="flex items-center gap-2">
+                                            <Phone className="w-4 h-4 text-blue-500" />
+                                            <p className="text-gray-900 font-semibold">{student.phone}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
 
-                        {/* Right: ID Card */}
-                        <TeacherIDCard teacher={teacher} />
+                        <div className="space-y-6">
+                            <StudentIDCard student={student} />
+                            
+                            {/* Quick Actions RESTORED */}
+                            <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                                <h3 className="font-semibold text-gray-900 mb-4">Quick Actions</h3>
+                                <div className="space-y-3">
+                                    <button className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all">
+                                        <div className="font-medium text-gray-900">Update Profile</div>
+                                        <div className="text-sm text-gray-600">Edit personal details</div>
+                                    </button>
+                                    <button className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-purple-300 hover:bg-purple-50 transition-all">
+                                        <div className="font-medium text-gray-900">Download ID Card</div>
+                                        <div className="text-sm text-gray-600">Get printable PDF</div>
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
                     </div>
-                ) : (
-                    <p className="text-center text-gray-600 italic">No teacher information available.</p>
-                )}
-            </section>
+                ) : null}
+            </div>
         </DashboardLayout>
     );
 }

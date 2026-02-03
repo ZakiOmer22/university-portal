@@ -6,7 +6,8 @@ import DashboardLayout from "@/components/student/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, TrendingUp, BookOpen, Calendar, User, Award, BarChart3, Clock, Target } from "lucide-react";
+import { AlertCircle, TrendingUp, BookOpen, Calendar, User, Award, BarChart3, Clock, Target, ArrowLeft } from "lucide-react";
+import Link from "next/link";
 
 interface GradeDetails {
     final: number;
@@ -33,56 +34,6 @@ interface CourseProgressDetail {
     rank?: number;
     totalStudents?: number;
 }
-
-// Dummy data for demo
-const dummyProgressData: Record<string, CourseProgressDetail> = {
-    "course-uuid-1": {
-        id: "course-uuid-1",
-        code: "CS101",
-        name: "Computer Science 101",
-        creditHours: 3,
-        instructor: "Dr. Smith",
-        instructorAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        grades: {
-            final: 88,
-            midterm: 90,
-            assignments: 92,
-            projects: 85,
-            overall: 89,
-            remarks: "Excellent performance in assignments and consistent progress throughout the semester. Final exam showed strong understanding of core concepts.",
-        },
-        semester: "Fall 2025",
-        attendancePercentage: 95,
-        lastUpdated: "2025-08-01T12:00:00Z",
-        department: "Computer Science",
-        classAverage: 82,
-        rank: 5,
-        totalStudents: 45
-    },
-    "course-uuid-2": {
-        id: "course-uuid-2",
-        code: "MATH201",
-        name: "Advanced Mathematics",
-        creditHours: 4,
-        instructor: "Prof. Jane",
-        instructorAvatar: "https://randomuser.me/api/portraits/women/44.jpg",
-        grades: {
-            final: 80,
-            midterm: 78,
-            assignments: 85,
-            projects: 82,
-            overall: 81,
-            remarks: "Good progress with room for improvement in exam performance. Assignment submissions are consistently high quality.",
-        },
-        semester: "Fall 2025",
-        attendancePercentage: 89,
-        lastUpdated: "2025-07-30T14:00:00Z",
-        department: "Mathematics",
-        classAverage: 76,
-        rank: 12,
-        totalStudents: 38
-    },
-};
 
 function getGradeColor(grade: number) {
     if (grade >= 90) return "text-green-600";
@@ -122,26 +73,88 @@ export default function CourseProgressDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [courseProgress, setCourseProgress] = useState<CourseProgressDetail | null>(null);
+    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; id: string } | null>(null);
 
     useEffect(() => {
-        setLoading(true);
-        setError(null);
+        const fetchCourseProgress = async () => {
+            setLoading(true);
+            setError(null);
 
-        setTimeout(() => {
-            if (courseId && dummyProgressData[courseId]) {
-                setCourseProgress(dummyProgressData[courseId]);
-                setLoading(false);
-            } else {
-                setError("Course progress data not found.");
+            try {
+                // Get user from localStorage
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    setUser(JSON.parse(storedUser));
+                }
+
+                if (!courseId) {
+                    throw new Error("Course ID is required");
+                }
+
+                console.log(`[Course Analytics] Fetching data for course: ${courseId}`);
+
+                // Fetch course progress data from API
+                const response = await fetch(`/api/students/analytics/${courseId}`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                console.log(`[Course Analytics] API response status: ${response.status}`);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log(`[Course Analytics] Data received:`, data);
+                    
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    
+                    setCourseProgress(data);
+                } else {
+                    if (response.status === 401) {
+                        throw new Error('Session expired. Please log in again.');
+                    } else if (response.status === 404) {
+                        throw new Error('Course progress data not found.');
+                    } else {
+                        const errorText = await response.text();
+                        throw new Error(`Failed to load data: ${response.status} ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('[Course Analytics] Error:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load course progress data";
+                setError(errorMessage);
                 setCourseProgress(null);
+            } finally {
                 setLoading(false);
             }
-        }, 1000);
+        };
+
+        if (courseId) {
+            fetchCourseProgress();
+        } else {
+            setError("Invalid course ID");
+            setLoading(false);
+        }
     }, [courseId]);
 
     return (
-        <DashboardLayout user={null} loading={loading}>
+        <DashboardLayout user={user} loading={loading}>
             <div className="space-y-8 max-w-6xl mx-auto">
+                {/* Back Button */}
+                <div>
+                    <Link
+                        href="/dashboard/student/analytics"
+                        className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors duration-200"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                        Back to Analytics
+                    </Link>
+                </div>
+
                 {error && (
                     <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
                         <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
@@ -171,9 +184,11 @@ export default function CourseProgressDetailPage() {
                         <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-8 text-white shadow-lg">
                             <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
                                 <div className="flex-1">
-                                    <Badge className="bg-white/20 text-white border-none mb-4">
-                                        {courseProgress.department}
-                                    </Badge>
+                                    {courseProgress.department && (
+                                        <Badge className="bg-white/20 text-white border-none mb-4">
+                                            {courseProgress.department}
+                                        </Badge>
+                                    )}
                                     <h1 className="text-3xl font-bold mb-2">
                                         {courseProgress.code} - {courseProgress.name}
                                     </h1>
@@ -201,25 +216,29 @@ export default function CourseProgressDetailPage() {
                                 <div className="text-green-200 text-sm">Current Performance</div>
                             </div>
 
-                            <div className="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl p-6 text-white shadow-lg">
-                                <div className="flex items-center justify-between mb-3">
-                                    <TrendingUp className="w-6 h-6 text-blue-200" />
-                                    <div className="text-blue-200 text-sm font-medium">Class Rank</div>
+                            {courseProgress.rank && courseProgress.totalStudents && (
+                                <div className="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl p-6 text-white shadow-lg">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <TrendingUp className="w-6 h-6 text-blue-200" />
+                                        <div className="text-blue-200 text-sm font-medium">Class Rank</div>
+                                    </div>
+                                    <div className="text-3xl font-bold mb-1">
+                                        #{courseProgress.rank}/{courseProgress.totalStudents}
+                                    </div>
+                                    <div className="text-blue-200 text-sm">In Class</div>
                                 </div>
-                                <div className="text-3xl font-bold mb-1">
-                                    #{courseProgress.rank}/{courseProgress.totalStudents}
-                                </div>
-                                <div className="text-blue-200 text-sm">In Class</div>
-                            </div>
+                            )}
 
-                            <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg">
-                                <div className="flex items-center justify-between mb-3">
-                                    <Target className="w-6 h-6 text-amber-200" />
-                                    <div className="text-amber-200 text-sm font-medium">Class Average</div>
+                            {courseProgress.classAverage !== undefined && (
+                                <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <Target className="w-6 h-6 text-amber-200" />
+                                        <div className="text-amber-200 text-sm font-medium">Class Average</div>
+                                    </div>
+                                    <div className="text-3xl font-bold mb-1">{courseProgress.classAverage}%</div>
+                                    <div className="text-amber-200 text-sm">Course Benchmark</div>
                                 </div>
-                                <div className="text-3xl font-bold mb-1">{courseProgress.classAverage}%</div>
-                                <div className="text-amber-200 text-sm">Course Benchmark</div>
-                            </div>
+                            )}
 
                             <div className="bg-gradient-to-br from-purple-500 to-pink-600 rounded-2xl p-6 text-white shadow-lg">
                                 <div className="flex items-center justify-between mb-3">
@@ -291,7 +310,9 @@ export default function CourseProgressDetailPage() {
                                         <div>
                                             <h3 className="font-semibold text-gray-900 text-lg">{courseProgress.instructor}</h3>
                                             <p className="text-gray-600">Course Instructor</p>
-                                            <p className="text-sm text-gray-500 mt-1">{courseProgress.department} Department</p>
+                                            {courseProgress.department && (
+                                                <p className="text-sm text-gray-500 mt-1">{courseProgress.department} Department</p>
+                                            )}
                                         </div>
                                     </div>
                                 </section>
@@ -309,23 +330,27 @@ export default function CourseProgressDetailPage() {
                                     <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-xl p-6">
                                         <h3 className="font-semibold text-gray-900 mb-3">Instructor Remarks</h3>
                                         <p className="text-gray-700 leading-relaxed italic">
-                                            &quot;{courseProgress.grades.remarks}&quot;
+                                            &quot;{courseProgress.grades.remarks || 'No remarks available for this course.'}&quot;
                                         </p>
                                     </div>
 
                                     <div className="mt-6 grid grid-cols-2 gap-4">
-                                        <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                            <div className="text-2xl font-bold text-blue-600 mb-1">
-                                                #{courseProgress.rank}
+                                        {courseProgress.rank !== undefined && (
+                                            <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                                <div className="text-2xl font-bold text-blue-600 mb-1">
+                                                    #{courseProgress.rank}
+                                                </div>
+                                                <div className="text-sm text-blue-700">Class Rank</div>
                                             </div>
-                                            <div className="text-sm text-blue-700">Class Rank</div>
-                                        </div>
-                                        <div className="text-center p-4 bg-amber-50 rounded-lg border border-amber-200">
-                                            <div className="text-2xl font-bold text-amber-600 mb-1">
-                                                {courseProgress.classAverage}%
+                                        )}
+                                        {courseProgress.classAverage !== undefined && (
+                                            <div className="text-center p-4 bg-amber-50 rounded-lg border border-amber-200">
+                                                <div className="text-2xl font-bold text-amber-600 mb-1">
+                                                    {courseProgress.classAverage}%
+                                                </div>
+                                                <div className="text-sm text-amber-700">Class Average</div>
                                             </div>
-                                            <div className="text-sm text-amber-700">Class Average</div>
-                                        </div>
+                                        )}
                                     </div>
                                 </section>
 
@@ -375,10 +400,12 @@ export default function CourseProgressDetailPage() {
                                                     <span>Semester:</span>
                                                     <span className="font-medium">{courseProgress.semester}</span>
                                                 </div>
-                                                <div className="flex justify-between">
-                                                    <span>Department:</span>
-                                                    <span className="font-medium">{courseProgress.department}</span>
-                                                </div>
+                                                {courseProgress.department && (
+                                                    <div className="flex justify-between">
+                                                        <span>Department:</span>
+                                                        <span className="font-medium">{courseProgress.department}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     </div>

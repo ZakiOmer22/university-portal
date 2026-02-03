@@ -1,3 +1,4 @@
+// app/dashboard/student/analytics/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -23,56 +24,23 @@ interface CourseProgress {
     };
 }
 
-// Dummy course data with semester and detailed grades
-const dummyCourses: CourseProgress[] = [
-    {
-        id: "course-uuid-1",
-        code: "CS101",
-        name: "Computer Science 101",
-        creditHours: 3,
-        semester: 1,
-        instructor: "Dr. Smith",
-        grades: { final: 90, midterm: 88, assignment: 95, project: 92 },
-    },
-    {
-        id: "course-uuid-2",
-        code: "MATH201",
-        name: "Advanced Mathematics",
-        creditHours: 4,
-        semester: 1,
-        instructor: "Prof. Jane",
-        grades: { final: 85, midterm: 80, assignment: 90, project: 87 },
-    },
-    {
-        id: "course-uuid-3",
-        code: "ENG102",
-        name: "English Literature",
-        creditHours: 2,
-        semester: 2,
-        instructor: "Ms. Johnson",
-        grades: { final: 78, midterm: 75, assignment: 80, project: 79 },
-    },
-    {
-        id: "course-uuid-4",
-        code: "HIST210",
-        name: "World History",
-        creditHours: 3,
-        semester: 2,
-        instructor: "Mr. Davis",
-        grades: { final: 85, midterm: 83, assignment: 88, project: 84 },
-    },
-    {
-        id: "course-uuid-5",
-        code: "PHY301",
-        name: "Modern Physics",
-        creditHours: 4,
-        semester: 3,
-        instructor: "Dr. Wilson",
-        grades: { final: 92, midterm: 89, assignment: 94, project: 91 },
-    },
-];
+interface UserData {
+    fullName: string;
+    role: string;
+    profilePicture?: string;
+    id: string;
+}
 
-// Convert percentage grade to GPA points
+interface ProgressResponse {
+    courses: CourseProgress[];
+    total: number;
+    gpa: number;
+    totalCredits: number;
+    averageGrade: number;
+    semesters: number[];
+    error?: string;
+}
+
 function gradeToGPA(grade: number) {
     if (grade >= 90) return 4.0;
     if (grade >= 80) return 3.0;
@@ -97,11 +65,16 @@ function getGradeBadgeColor(grade: number) {
     return "bg-red-100 text-red-800 border-red-200";
 }
 
-export default function ProgressPage() {
+export default function AnalyticsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
     const [courses, setCourses] = useState<CourseProgress[]>([]);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [totalCourses, setTotalCourses] = useState(0);
+    const [gpa, setGpa] = useState(0);
+    const [totalCredits, setTotalCredits] = useState(0);
+    const [averageGrade, setAverageGrade] = useState(0);
+    const [semesters, setSemesters] = useState<number[]>([]);
 
     const [selectedSemester, setSelectedSemester] = useState<number | "all">("all");
     const [showAllGrades, setShowAllGrades] = useState(false);
@@ -112,49 +85,111 @@ export default function ProgressPage() {
     >>({});
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
-
-        setLoading(true);
-        setError(null);
-
-        setTimeout(() => {
+        async function fetchProgressData() {
             try {
-                setCourses(dummyCourses);
-                setLoading(false);
-            } catch {
-                setError("Failed to load progress data.");
+                setLoading(true);
+                setError(null);
+
+                // Get user from localStorage for UI display
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    const parsedUser = JSON.parse(storedUser) as UserData;
+                    setUser(parsedUser);
+                    
+                    if (parsedUser.role !== 'student') {
+                        setError("Academic analytics is only available for students");
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    setError("Please log in to view your academic analytics");
+                    setLoading(false);
+                    return;
+                }
+
+                console.log('Fetching academic analytics data from API...');
+                
+                // Fetch analytics data
+                const response = await fetch('/api/students/analytics', {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                console.log('API Response status:', response.status, response.statusText);
+
+                if (response.ok) {
+                    const data = await response.json() as ProgressResponse;
+                    console.log('Analytics data received successfully');
+                    
+                    setCourses(data.courses || []);
+                    setTotalCourses(data.total || 0);
+                    setGpa(data.gpa || 0);
+                    setTotalCredits(data.totalCredits || 0);
+                    setAverageGrade(data.averageGrade || 0);
+                    setSemesters(data.semesters || []);
+                    setError(null);
+                    
+                    console.log(`Loaded ${data.courses?.length || 0} courses`);
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        throw new Error('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        throw new Error('Access denied. Academic analytics is only available for students.');
+                    } else if (response.status === 404) {
+                        setCourses([]);
+                        setTotalCourses(0);
+                        setGpa(0);
+                        setTotalCredits(0);
+                        setAverageGrade(0);
+                        setSemesters([]);
+                        setError("No academic analytics data found for your account.");
+                        return;
+                    } else if (response.status === 500) {
+                        throw new Error(`Server error: ${errorText}`);
+                    } else {
+                        throw new Error(`Failed to load academic analytics: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching academic analytics:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load academic analytics data";
+                setError(errorMessage);
+                setCourses([]);
+                setTotalCourses(0);
+                setGpa(0);
+                setTotalCredits(0);
+                setAverageGrade(0);
+                setSemesters([]);
+            } finally {
                 setLoading(false);
             }
-        }, 1200);
+        }
+
+        fetchProgressData();
     }, []);
 
     const filteredCourses =
         selectedSemester === "all"
             ? courses
             : courses.filter((course) => course.semester === selectedSemester);
-
-    // Calculate statistics
-    const totalCredits = filteredCourses.reduce((sum, c) => sum + c.creditHours, 0);
-    const totalGradePoints = filteredCourses.reduce(
-        (sum, c) => {
-            const avgGrade =
-                (c.grades.final + c.grades.midterm + c.grades.assignment + c.grades.project) / 4;
-            return sum + gradeToGPA(avgGrade) * c.creditHours;
-        },
-        0
-    );
-    const gpa = totalCredits ? totalGradePoints / totalCredits : 0;
-
-    // Calculate average grade across all filtered courses
-    const averageGrade = filteredCourses.length > 0 
-        ? filteredCourses.reduce((sum, c) => {
-            const avg = (c.grades.final + c.grades.midterm + c.grades.assignment + c.grades.project) / 4;
-            return sum + avg;
-        }, 0) / filteredCourses.length
-        : 0;
-
-    const semesters = Array.from(new Set(courses.map((c) => c.semester))).sort((a, b) => a - b);
 
     function toggleMark(courseId: string, mark: keyof CourseProgress["grades"]) {
         setVisibleMarks((prev) => ({
@@ -185,16 +220,16 @@ export default function ProgressPage() {
     }
 
     return (
-        <DashboardLayout user={user} loading={loading}>
+        <DashboardLayout loading={loading} user={user}>
             <div className="space-y-8 max-w-6xl mx-auto">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Academic Progress</h1>
+                        <h1 className="text-3xl font-bold text-gray-900">Academic Analytics</h1>
                         <p className="text-gray-600 mt-1">Track your grades and academic performance across semesters</p>
                     </div>
                     <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 text-sm py-1 px-3">
-                        {courses.length} Courses
+                        {totalCourses} Courses
                     </Badge>
                 </div>
 
@@ -202,14 +237,14 @@ export default function ProgressPage() {
                     <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
                         <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
                         <div>
-                            <AlertTitle className="text-red-800">Error</AlertTitle>
+                            <AlertTitle className="text-red-800">Note</AlertTitle>
                             <AlertDescription className="text-red-700">{error}</AlertDescription>
                         </div>
                     </Alert>
                 )}
 
                 {/* Summary Cards */}
-                {!loading && (
+                {!loading && courses.length > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                         <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
                             <div className="flex items-center justify-between mb-3">
@@ -250,7 +285,7 @@ export default function ProgressPage() {
                 )}
 
                 {/* Semester Filter */}
-                {!loading && (
+                {!loading && courses.length > 0 && (
                     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
                             <div className="flex items-center gap-4">
@@ -288,6 +323,7 @@ export default function ProgressPage() {
                     </div>
                 )}
 
+                {/* Loading Skeleton */}
                 {loading ? (
                     <div className="space-y-6">
                         {[...Array(3)].map((_, i) => (
@@ -303,13 +339,21 @@ export default function ProgressPage() {
                             </div>
                         ))}
                     </div>
+                ) : courses.length === 0 ? (
+                    <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
+                        <BarChart3 className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Academic Analytics Data</h3>
+                        <p className="text-gray-600 max-w-md mx-auto">
+                            No academic analytics data found for your account.
+                        </p>
+                    </div>
                 ) : filteredCourses.length === 0 ? (
                     <div className="text-center py-12 bg-white rounded-2xl shadow-sm border border-gray-100">
                         <BarChart3 className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Course Data</h3>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">No Course Data for Selected Semester</h3>
                         <p className="text-gray-600 max-w-md mx-auto">
                             {selectedSemester === "all" 
-                                ? "No course progress data available."
+                                ? "No course analytics data available."
                                 : `No courses found for Semester ${selectedSemester}.`
                             }
                         </p>

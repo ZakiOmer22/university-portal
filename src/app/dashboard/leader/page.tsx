@@ -5,570 +5,742 @@ import DashboardLayout from "@/components/leader/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle2, XCircle, Clock, BookOpen, Users, Calendar, TrendingUp } from "lucide-react";
+import { AlertCircle, CheckCircle2, XCircle, Clock, BookOpen, Calendar, Bell, TrendingUp, Users, FileText, BarChart3, MessageSquare, Target, Shield, Download, Filter, RefreshCw, ChevronRight, Star, Trophy, Zap, TrendingDown, Eye, CheckSquare } from "lucide-react";
 
-interface Student {
-  id: string;
-  fullName: string;
-  profilePicture?: string;
+interface DashboardData {
+  analytics: {
+    managedStudents: number;
+    coursesSupervised: number;
+    pendingAssignments: number;
+    leadershipScore: number;
+    teamAverage?: number;
+    performanceTrend?: "up" | "down" | "stable";
+  };
+  courses: {
+    id: string;
+    code: string;
+    name: string;
+    instructor: string;
+    currentGrade: number;
+    nextAssignmentDue?: string;
+    creditHours: number;
+    studentCount?: number;
+    progress?: number;
+  }[];
+  assignments: {
+    id: string;
+    title: string;
+    dueDate: string;
+    courseId: string;
+    status: "pending" | "completed" | "overdue";
+    courseName: string;
+    priority?: "low" | "medium" | "high";
+    assignedStudents?: number;
+  }[];
+  announcements: {
+    id: string;
+    title: string;
+    date: string;
+    message: string;
+    type: "info" | "warning" | "urgent";
+    read?: boolean;
+  }[];
+  attendance?: {
+    present: number;
+    absent: number;
+    late: number;
+    total: number;
+    trend?: number;
+  };
+  topPerformers?: {
+    id: string;
+    name: string;
+    studentId: string;
+    grade: number;
+    course: string;
+    improvement: number;
+  }[];
+  recentActivities?: {
+    id: string;
+    student: string;
+    action: string;
+    course: string;
+    time: string;
+    type: "assignment" | "attendance" | "grade" | "message";
+  }[];
 }
 
-interface Course {
-  id: string;
-  code: string;
-  name: string;
-  instructor: string;
-  currentGrade: number;
-  nextAssignmentDue?: string;
-  creditHours: number;
-}
-
-interface AttendanceSummary {
-  present: number;
-  absent: number;
-  late: number;
-  total: number;
-}
-
-interface Assignment {
-  id: string;
-  title: string;
-  dueDate: string;
-  courseId: string;
-  status: "pending" | "completed" | "overdue";
-  courseName: string;
-}
-
-interface Announcement {
-  id: string;
-  title: string;
-  date: string;
-  message: string;
-  type: "info" | "warning" | "urgent";
-}
-
-const dummyStudent: Student = {
-  id: "stu-123",
-  fullName: "John Doe",
-  profilePicture: undefined,
-};
-
-const dummyCourses: Course[] = [
-  {
-    id: "c1",
-    code: "CS101",
-    name: "Computer Science 101",
-    instructor: "Dr. Smith",
-    currentGrade: 92,
-    nextAssignmentDue: "2025-08-20",
-    creditHours: 3,
-  },
-  {
-    id: "c2",
-    code: "MATH201",
-    name: "Advanced Mathematics",
-    instructor: "Prof. Jane",
-    currentGrade: 87,
-    nextAssignmentDue: "2025-08-22",
-    creditHours: 4,
-  },
-  {
-    id: "c3",
-    code: "PHY301",
-    name: "Physics Laboratory",
-    instructor: "Dr. Brown",
-    currentGrade: 95,
-    nextAssignmentDue: "2025-08-25",
-    creditHours: 2,
-  },
-];
-
-const dummyAttendance: AttendanceSummary = {
-  present: 28,
-  absent: 2,
-  late: 1,
-  total: 31,
-};
-
-const dummyAssignments: Assignment[] = [
-  {
-    id: "a1",
-    title: "Project Proposal",
-    dueDate: "2025-08-20",
-    courseId: "c1",
-    courseName: "Computer Science 101",
-    status: "pending",
-  },
-  {
-    id: "a2",
-    title: "Homework 5",
-    dueDate: "2025-08-18",
-    courseId: "c2",
-    courseName: "Advanced Mathematics",
-    status: "completed",
-  },
-  {
-    id: "a3",
-    title: "Midterm Exam",
-    dueDate: "2025-08-25",
-    courseId: "c2",
-    courseName: "Advanced Mathematics",
-    status: "pending",
-  },
-  {
-    id: "a4",
-    title: "Lab Report 3",
-    dueDate: "2025-08-15",
-    courseId: "c3",
-    courseName: "Physics Laboratory",
-    status: "overdue",
-  },
-];
-
-const dummyAnnouncements: Announcement[] = [
-  {
-    id: "n1",
-    title: "Campus Closed on Friday",
-    date: "2025-08-07",
-    message: "Due to maintenance, campus will be closed this Friday. All classes will be held online.",
-    type: "warning"
-  },
-  {
-    id: "n2",
-    title: "New Library Hours",
-    date: "2025-08-01",
-    message: "Library hours extended to 10 PM on weekdays. Study rooms available for booking.",
-    type: "info"
-  },
-  {
-    id: "n3",
-    title: "Important: Final Exam Schedule",
-    date: "2025-08-05",
-    message: "Final exam schedule has been posted. Check your student portal for details.",
-    type: "urgent"
-  },
-];
-
-export default function StudentDashboardPage() {
+export default function LeaderDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [student, setStudent] = useState<Student | null>(null);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [attendance, setAttendance] = useState<AttendanceSummary | null>(null);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
-  const [progress, setProgress] = useState(0);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; id: string } | null>(null);
+  const [selectedView, setSelectedView] = useState<"overview" | "performance" | "attendance">("overview");
+  const [statsPeriod, setStatsPeriod] = useState<"week" | "month" | "semester">("week");
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) setUser(JSON.parse(storedUser));
-
-    // Simulate progressive loading
-    const timer = setInterval(() => {
-      setProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(timer);
-          return 100;
-        }
-        return prev + 20;
-      });
-    }, 240);
-
-    const loadData = async () => {
+    async function loadDashboardData() {
       try {
-        // Simulate API calls with different loading times
-        await new Promise(resolve => setTimeout(resolve, 600));
-        setStudent(dummyStudent);
+        console.log('[LEADER DASHBOARD PAGE] Starting data fetch...');
         
-        await new Promise(resolve => setTimeout(resolve, 400));
-        setCourses(dummyCourses);
+        // Get user from localStorage
+        const storedUser = localStorage.getItem("user");
+        if (!storedUser) {
+          console.log('[LEADER DASHBOARD PAGE] No user found in localStorage');
+          setError("Please log in to view dashboard");
+          setLoading(false);
+          return;
+        }
+
+        const parsedUser = JSON.parse(storedUser);
+        console.log(`[LEADER DASHBOARD PAGE] User found: ${parsedUser.fullName}`);
+        setUser(parsedUser);
+
+        // Fetch dashboard data from API (cookies sent automatically)
+        console.log('[LEADER DASHBOARD PAGE] Calling API...');
+        const response = await fetch('/api/leader/dashboard', {
+          credentials: 'include',
+        });
+
+        console.log(`[LEADER DASHBOARD PAGE] API Response status: ${response.status}`);
         
-        await new Promise(resolve => setTimeout(resolve, 300));
-        setAttendance(dummyAttendance);
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('[LEADER DASHBOARD PAGE] API Error:', errorText);
+          throw new Error(errorText || `Error ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log('[LEADER DASHBOARD PAGE] API Response received');
+        console.log('[LEADER DASHBOARD PAGE] Full API response:', JSON.stringify(data, null, 2));
         
-        await new Promise(resolve => setTimeout(resolve, 500));
-        setAssignments(dummyAssignments);
-        
-        await new Promise(resolve => setTimeout(resolve, 200));
-        setAnnouncements(dummyAnnouncements);
-        
+        if (data.success && data.dashboard) {
+          console.log('[LEADER DASHBOARD PAGE] Dashboard data loaded successfully');
+          console.log(`[LEADER DASHBOARD PAGE] Data counts:`);
+          console.log(`  - Courses: ${data.dashboard.courses?.length || 0}`);
+          console.log(`  - Assignments: ${data.dashboard.assignments?.length || 0}`);
+          console.log(`  - Announcements: ${data.dashboard.announcements?.length || 0}`);
+          console.log(`  - Top Performers: ${data.dashboard.topPerformers?.length || 0}`);
+          console.log(`  - Recent Activities: ${data.dashboard.recentActivities?.length || 0}`);
+          
+          // Ensure all arrays exist, even if empty
+          const processedData = {
+            ...data.dashboard,
+            topPerformers: data.dashboard.topPerformers || [],
+            recentActivities: data.dashboard.recentActivities || [],
+            analytics: {
+              ...data.dashboard.analytics,
+              teamAverage: data.dashboard.analytics?.teamAverage || 0,
+              performanceTrend: data.dashboard.analytics?.performanceTrend || "stable"
+            }
+          };
+          
+          setDashboardData(processedData);
+          setError(null);
+        } else {
+          throw new Error("Invalid dashboard data format");
+        }
+      } catch (err) {
+        console.error('[LEADER DASHBOARD PAGE] Error loading dashboard:', err);
+        setError(err instanceof Error ? err.message : "Failed to load dashboard data");
+        setDashboardData(null);
+      } finally {
         setLoading(false);
-        clearInterval(timer);
-      } catch {
-        setError("Failed to load dashboard data. Please try refreshing the page.");
-        setLoading(false);
-        clearInterval(timer);
+        console.log('[LEADER DASHBOARD PAGE] Loading complete');
       }
-    };
+    }
 
-    loadData();
-
-    return () => clearInterval(timer);
+    loadDashboardData();
   }, []);
 
-  const attendancePercent = attendance
-    ? ((attendance.present / attendance.total) * 100).toFixed(1)
+  // Helper functions
+  const attendancePercent = dashboardData?.attendance && dashboardData.attendance.total > 0
+    ? ((dashboardData.attendance.present / dashboardData.attendance.total) * 100).toFixed(1)
     : "0";
 
-  const gpa = courses.length
-    ? (courses.reduce((acc, c) => acc + c.currentGrade, 0) / courses.length).toFixed(1)
-    : "N/A";
+  const getGradeColor = (grade: number) => {
+    if (grade >= 90) return "text-green-600";
+    if (grade >= 80) return "text-blue-600";
+    if (grade >= 70) return "text-yellow-600";
+    return "text-red-600";
+  };
 
-  const pendingAssignments = assignments.filter(a => a.status === "pending").length;
-  const overdueAssignments = assignments.filter(a => a.status === "overdue").length;
+  const getGradeBgColor = (grade: number) => {
+    if (grade >= 90) return "bg-green-100 text-green-800";
+    if (grade >= 80) return "bg-blue-100 text-blue-800";
+    if (grade >= 70) return "bg-yellow-100 text-yellow-800";
+    return "bg-red-100 text-red-800";
+  };
 
-  // Loading Skeleton Components
-  const StatCardSkeleton = () => (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="h-8 w-8 rounded-lg" />
-      </div>
-      <Skeleton className="h-10 w-16 mt-2" />
-      <Skeleton className="h-4 w-32 mt-2" />
-    </div>
-  );
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "completed":
+        return <CheckCircle2 className="w-4 h-4 text-green-500" />;
+      case "overdue":
+        return <XCircle className="w-4 h-4 text-red-500" />;
+      default:
+        return <Clock className="w-4 h-4 text-yellow-500" />;
+    }
+  };
 
-  const CourseCardSkeleton = () => (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-      <div className="flex justify-between items-start">
-        <div className="space-y-2">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-32" />
-        </div>
-        <Skeleton className="h-8 w-16 rounded-full" />
-      </div>
-      <div className="flex justify-between mt-4">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-4 w-28" />
-      </div>
-    </div>
-  );
+  const getPriorityColor = (priority: string) => {
+    if (!priority) return "bg-blue-100 text-blue-800 border-blue-200";
+    switch (priority) {
+      case "high":
+        return "bg-red-100 text-red-800 border-red-200";
+      case "medium":
+        return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      default:
+        return "bg-blue-100 text-blue-800 border-blue-200";
+    }
+  };
 
-  const AssignmentCardSkeleton = () => (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-      <div className="flex justify-between items-start">
-        <div className="space-y-2">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-4 w-32" />
-        </div>
-        <Skeleton className="h-6 w-20 rounded-full" />
-      </div>
-    </div>
-  );
+  const getAnnouncementColor = (type: string) => {
+    switch (type) {
+      case "urgent":
+        return "bg-red-50 border-red-200";
+      case "warning":
+        return "bg-yellow-50 border-yellow-200";
+      default:
+        return "bg-blue-50 border-blue-200";
+    }
+  };
 
-  const AnnouncementCardSkeleton = () => (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-      <div className="space-y-2">
-        <Skeleton className="h-5 w-56" />
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-      </div>
-    </div>
-  );
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case "assignment":
+        return <FileText className="w-4 h-4 text-blue-600" />;
+      case "attendance":
+        return <Users className="w-4 h-4 text-green-600" />;
+      case "grade":
+        return <TrendingUp className="w-4 h-4 text-purple-600" />;
+      case "message":
+        return <MessageSquare className="w-4 h-4 text-amber-600" />;
+      default:
+        return <Bell className="w-4 h-4 text-gray-600" />;
+    }
+  };
 
   return (
     <DashboardLayout user={user} loading={loading}>
-      <div className="space-y-8">
-        {error && (
-          <Alert variant="destructive" className="flex items-start gap-3">
-            <AlertCircle className="h-5 w-5 mt-0.5 flex-shrink-0" />
+      <div className="space-y-6">
+        {error && !loading && (
+          <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
+            <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
             <div>
-              <AlertTitle>Error Loading Dashboard</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertTitle className="text-red-800">Error Loading Dashboard</AlertTitle>
+              <AlertDescription className="text-red-700">{error}</AlertDescription>
+              <button 
+                onClick={() => window.location.reload()}
+                className="mt-2 text-sm underline hover:text-blue-600"
+              >
+                Refresh Page
+              </button>
             </div>
           </Alert>
         )}
 
-        {loading && (
-          <div className="fixed top-0 left-0 w-full h-1 bg-gray-200 z-50">
-            <div 
-              className="h-full bg-gradient-to-r from-blue-500 to-purple-600 transition-all duration-300 ease-out"
-              style={{ width: `${progress}%` }}
-            />
+        {/* Dashboard Header with Controls */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Leader Dashboard</h1>
+            <p className="text-gray-600">Monitor and manage your team&apos;s academic performance</p>
           </div>
-        )}
-
-        {/* Analytics Cards */}
-        <section>
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">Dashboard Overview</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {loading ? (
-              <>
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-              </>
-            ) : (
-              <>
-                <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-6 text-white shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-blue-100">Current GPA</h3>
-                    <TrendingUp className="h-6 w-6 text-blue-200" />
-                  </div>
-                  <p className="text-3xl font-bold mt-2">{gpa}%</p>
-                  <p className="text-blue-100 text-sm mt-1">Outstanding Performance</p>
-                </div>
-
-                <div className="bg-gradient-to-br from-green-500 to-green-600 rounded-xl p-6 text-white shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-green-100">Attendance Rate</h3>
-                    <Users className="h-6 w-6 text-green-200" />
-                  </div>
-                  <p className="text-3xl font-bold mt-2">{attendancePercent}%</p>
-                  <p className="text-green-100 text-sm mt-1">{attendance?.present} of {attendance?.total} classes</p>
-                </div>
-
-                <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl p-6 text-white shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-purple-100">Active Courses</h3>
-                    <BookOpen className="h-6 w-6 text-purple-200" />
-                  </div>
-                  <p className="text-3xl font-bold mt-2">{courses.length}</p>
-                  <p className="text-purple-100 text-sm mt-1">
-                    {courses.reduce((acc, c) => acc + c.creditHours, 0)} total credits
-                  </p>
-                </div>
-
-                <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-6 text-white shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-orange-100">Assignments Due</h3>
-                    <Calendar className="h-6 w-6 text-orange-200" />
-                  </div>
-                  <p className="text-3xl font-bold mt-2">{pendingAssignments}</p>
-                  <p className="text-orange-100 text-sm mt-1">
-                    {overdueAssignments > 0 ? `${overdueAssignments} overdue` : 'All caught up'}
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-        </section>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Left Column */}
-          <div className="space-y-8">
-            {/* Courses List */}
-            <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-gray-900">Your Courses</h2>
-                <Badge variant="secondary" className="bg-blue-100 text-blue-800">
-                  {courses.length} Enrolled
-                </Badge>
-              </div>
-              {loading ? (
-                <div className="space-y-4">
-                  <CourseCardSkeleton />
-                  <CourseCardSkeleton />
-                  <CourseCardSkeleton />
-                </div>
-              ) : courses.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <BookOpen className="h-12 w-12 mx-auto mb-3 text-gray-400" />
-                  <p>No enrolled courses found.</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {courses.map((course) => (
-                    <div
-                      key={course.id}
-                      className="border border-gray-200 rounded-xl p-4 hover:shadow-md transition-shadow duration-200"
-                    >
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <h3 className="font-semibold text-gray-900">
-                            {course.code} - {course.name}
-                          </h3>
-                          <p className="text-sm text-gray-600 mt-1">Instructor: {course.instructor}</p>
-                        </div>
-                        <Badge 
-                          className={
-                            course.currentGrade >= 90 ? "bg-green-100 text-green-800" :
-                            course.currentGrade >= 80 ? "bg-blue-100 text-blue-800" :
-                            "bg-yellow-100 text-yellow-800"
-                          }
-                        >
-                          {course.currentGrade}%
-                        </Badge>
-                      </div>
-                      <div className="flex justify-between items-center mt-3 text-sm text-gray-600">
-                        <span>{course.creditHours} credit hours</span>
-                        {course.nextAssignmentDue && (
-                          <span>
-                            Next due: {new Date(course.nextAssignmentDue).toLocaleDateString()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Attendance Summary */}
-            <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Attendance Summary</h2>
-              {loading ? (
-                <div className="grid grid-cols-3 gap-4">
-                  <Skeleton className="h-24 rounded-xl" />
-                  <Skeleton className="h-24 rounded-xl" />
-                  <Skeleton className="h-24 rounded-xl" />
-                </div>
-              ) : !attendance ? (
-                <div className="text-center py-8 text-gray-500">
-                  <Users className="h-12 w-12 mx-auto mb-3 text-gray-400" />
-                  <p>No attendance data available.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
-                    <CheckCircle2 className="mx-auto mb-2 text-green-600" size={32} />
-                    <p className="font-bold text-green-900 text-2xl">{attendance.present}</p>
-                    <p className="text-green-700 text-sm">Present</p>
-                  </div>
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-center">
-                    <XCircle className="mx-auto mb-2 text-red-600" size={32} />
-                    <p className="font-bold text-red-900 text-2xl">{attendance.absent}</p>
-                    <p className="text-red-700 text-sm">Absent</p>
-                  </div>
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-center">
-                    <Clock className="mx-auto mb-2 text-yellow-600" size={32} />
-                    <p className="font-bold text-yellow-900 text-2xl">{attendance.late}</p>
-                    <p className="text-yellow-700 text-sm">Late</p>
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Right Column */}
-          <div className="space-y-8">
-            {/* Assignments */}
-            <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-gray-900">Upcoming Assignments</h2>
-                <Badge variant="secondary" className="bg-orange-100 text-orange-800">
-                  {pendingAssignments} Pending
-                </Badge>
-              </div>
-              {loading ? (
-                <div className="space-y-3">
-                  <AssignmentCardSkeleton />
-                  <AssignmentCardSkeleton />
-                  <AssignmentCardSkeleton />
-                </div>
-              ) : assignments.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <Calendar className="h-12 w-12 mx-auto mb-3 text-gray-400" />
-                  <p>No assignments found.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {assignments.map((assignment) => (
-                    <div
-                      key={assignment.id}
-                      className={`border rounded-xl p-4 transition-all duration-200 ${
-                        assignment.status === "overdue"
-                          ? "border-red-300 bg-red-50 hover:bg-red-100"
-                          : assignment.status === "completed"
-                            ? "border-green-300 bg-green-50 hover:bg-green-100"
-                            : "border-blue-300 bg-blue-50 hover:bg-blue-100"
-                      }`}
-                    >
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <h3 className="font-semibold text-gray-900">{assignment.title}</h3>
-                          <p className="text-sm text-gray-600 mt-1">{assignment.courseName}</p>
-                        </div>
-                        <Badge
-                          className={
-                            assignment.status === "completed"
-                              ? "bg-green-100 text-green-800"
-                              : assignment.status === "overdue"
-                                ? "bg-red-100 text-red-800"
-                                : "bg-blue-100 text-blue-800"
-                          }
-                        >
-                          {assignment.status.charAt(0).toUpperCase() + assignment.status.slice(1)}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-gray-700 mt-2">
-                        Due: {new Date(assignment.dueDate).toLocaleDateString('en-US', {
-                          weekday: 'short',
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        })}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Announcements */}
-            <section className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-gray-900">Announcements</h2>
-                <Badge variant="secondary" className="bg-purple-100 text-purple-800">
-                  {announcements.length} New
-                </Badge>
-              </div>
-              {loading ? (
-                <div className="space-y-4">
-                  <AnnouncementCardSkeleton />
-                  <AnnouncementCardSkeleton />
-                </div>
-              ) : announcements.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <AlertCircle className="h-12 w-12 mx-auto mb-3 text-gray-400" />
-                  <p>No announcements found.</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {announcements.map((announcement) => (
-                    <div
-                      key={announcement.id}
-                      className={`border rounded-xl p-4 ${
-                        announcement.type === "urgent"
-                          ? "border-red-300 bg-red-50"
-                          : announcement.type === "warning"
-                            ? "border-yellow-300 bg-yellow-50"
-                            : "border-blue-300 bg-blue-50"
-                      }`}
-                    >
-                      <div className="flex justify-between items-start mb-2">
-                        <h3 className="font-semibold text-gray-900">{announcement.title}</h3>
-                        <Badge
-                          className={
-                            announcement.type === "urgent"
-                              ? "bg-red-100 text-red-800"
-                              : announcement.type === "warning"
-                                ? "bg-yellow-100 text-yellow-800"
-                                : "bg-blue-100 text-blue-800"
-                          }
-                        >
-                          {announcement.type.toUpperCase()}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-gray-600 mb-2">
-                        {new Date(announcement.date).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
-                        })}
-                      </p>
-                      <p className="text-gray-700 leading-relaxed">{announcement.message}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+          
+          <div className="flex items-center gap-3">
+            <div className="bg-white border border-gray-200 rounded-lg p-1 flex">
+              <button 
+                onClick={() => setStatsPeriod("week")}
+                className={`px-3 py-1 rounded text-sm ${statsPeriod === "week" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+              >
+                Week
+              </button>
+              <button 
+                onClick={() => setStatsPeriod("month")}
+                className={`px-3 py-1 rounded text-sm ${statsPeriod === "month" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+              >
+                Month
+              </button>
+              <button 
+                onClick={() => setStatsPeriod("semester")}
+                className={`px-3 py-1 rounded text-sm ${statsPeriod === "semester" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"}`}
+              >
+                Semester
+              </button>
+            </div>
+            
+            <button 
+              onClick={() => window.location.reload()}
+              className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm hover:bg-gray-50"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Refresh
+            </button>
+            
+            <button className="flex items-center gap-2 bg-blue-600 text-white rounded-lg px-4 py-2 text-sm hover:bg-blue-700">
+              <Download className="w-4 h-4" />
+              Export Report
+            </button>
           </div>
         </div>
+
+        {/* View Tabs */}
+        <div className="bg-white border border-gray-200 rounded-xl p-1 flex max-w-md">
+          <button 
+            onClick={() => setSelectedView("overview")}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg ${selectedView === "overview" ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"}`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            Overview
+          </button>
+          <button 
+            onClick={() => setSelectedView("performance")}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg ${selectedView === "performance" ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"}`}
+          >
+            <TrendingUp className="w-4 h-4" />
+            Performance
+          </button>
+          <button 
+            onClick={() => setSelectedView("attendance")}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg ${selectedView === "attendance" ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"}`}
+          >
+            <Users className="w-4 h-4" />
+            Attendance
+          </button>
+        </div>
+
+        {loading ? (
+          <>
+            <Skeleton className="h-10 w-64 mb-4" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+                  <Skeleton className="h-6 w-24 mb-2" />
+                  <Skeleton className="h-8 w-16" />
+                </div>
+              ))}
+            </div>
+          </>
+        ) : dashboardData ? (
+          <>
+            {/* Enhanced Analytics Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-3">
+                    <Users className="w-6 h-6 text-indigo-200" />
+                    <Badge className="bg-white/20 backdrop-blur-sm">
+                      {dashboardData.analytics.performanceTrend === "up" ? (
+                        <TrendingUp className="w-3 h-3 mr-1" />
+                      ) : dashboardData.analytics.performanceTrend === "down" ? (
+                        <TrendingDown className="w-3 h-3 mr-1" />
+                      ) : null}
+                      Team
+                    </Badge>
+                  </div>
+                  <div className="text-3xl font-bold mb-1">{dashboardData.analytics.managedStudents}</div>
+                  <div className="text-indigo-200 text-sm">Managed Students</div>
+                </div>
+                <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full"></div>
+              </div>
+
+              <div className="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-3">
+                    <BookOpen className="w-6 h-6 text-blue-200" />
+                    <Badge className="bg-white/20 backdrop-blur-sm">
+                      <Star className="w-3 h-3 mr-1" />
+                      Avg: {(dashboardData.analytics.teamAverage || 0).toFixed(1)}%
+                    </Badge>
+                  </div>
+                  <div className="text-3xl font-bold mb-1">{dashboardData.analytics.coursesSupervised}</div>
+                  <div className="text-blue-200 text-sm">Supervised Courses</div>
+                </div>
+                <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full"></div>
+              </div>
+
+              <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-3">
+                    <Target className="w-6 h-6 text-green-200" />
+                    <Badge className={`bg-white/20 backdrop-blur-sm ${
+                      dashboardData.analytics.leadershipScore >= 80 ? "text-green-100" :
+                      dashboardData.analytics.leadershipScore >= 60 ? "text-yellow-100" : "text-red-100"
+                    }`}>
+                      {dashboardData.analytics.leadershipScore >= 80 ? "Excellent" :
+                       dashboardData.analytics.leadershipScore >= 60 ? "Good" : "Needs Work"}
+                    </Badge>
+                  </div>
+                  <div className="text-3xl font-bold mb-1">{dashboardData.analytics.leadershipScore}%</div>
+                  <div className="text-green-200 text-sm">Leadership Score</div>
+                </div>
+                <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full"></div>
+              </div>
+
+              <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-3">
+                    <Shield className="w-6 h-6 text-amber-200" />
+                    <Badge className="bg-white/20 backdrop-blur-sm">
+                      <Zap className="w-3 h-3 mr-1" />
+                      {dashboardData.assignments?.filter(a => a.priority === "high").length || 0} High
+                    </Badge>
+                  </div>
+                  <div className="text-3xl font-bold mb-1">{dashboardData.analytics.pendingAssignments}</div>
+                  <div className="text-amber-200 text-sm">Pending Reviews</div>
+                </div>
+                <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full"></div>
+              </div>
+            </div>
+
+            {/* Main Content Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {/* Left Column - Courses & Assignments */}
+              <div className="lg:col-span-2 space-y-8">
+                {/* Enhanced Courses List */}
+                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <BookOpen className="w-5 h-5 text-indigo-600" />
+                        Supervised Courses
+                      </h2>
+                      <p className="text-gray-600 text-sm mt-1">Monitor course performance and student progress</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="bg-indigo-50 text-indigo-700">
+                        {dashboardData.courses?.length || 0} Courses
+                      </Badge>
+                      <button className="text-gray-500 hover:text-gray-700">
+                        <Filter className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  
+                  {(!dashboardData.courses || dashboardData.courses.length === 0) ? (
+                    <div className="text-center py-8 text-gray-500">
+                      <BookOpen className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                      <p>No supervised courses found.</p>
+                      <p className="text-sm mt-1">Add courses to your supervision to see them here.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {dashboardData.courses.map((course) => (
+                        <div
+                          key={course.id}
+                          className="border border-gray-200 rounded-xl p-4 hover:border-indigo-300 transition-all duration-200 hover:shadow-sm group"
+                        >
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-md text-sm font-medium">
+                                  {course.code}
+                                </div>
+                                <h3 className="font-semibold text-gray-900">{course.name}</h3>
+                                <Badge className={`ml-2 ${getGradeBgColor(course.currentGrade || 0)}`}>
+                                  {(course.currentGrade || 0).toFixed(1)}%
+                                </Badge>
+                              </div>
+                              <p className="text-sm text-gray-600 mb-2">Instructor: {course.instructor}</p>
+                              <div className="flex items-center gap-4 text-sm">
+                                <div className="flex items-center gap-1">
+                                  <Users className="w-4 h-4 text-gray-400" />
+                                  <span>{course.studentCount || 0} students</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <BarChart3 className="w-4 h-4 text-gray-400" />
+                                  <span>Progress: {course.progress || 0}%</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <Calendar className="w-4 h-4 text-gray-400" />
+                                  <span>{course.creditHours} Credits</span>
+                                </div>
+                              </div>
+                            </div>
+                            {course.nextAssignmentDue && (
+                              <div className="text-right">
+                                <div className="flex items-center gap-1 text-sm text-gray-600 mb-1">
+                                  <Clock className="w-4 h-4" />
+                                  Next Review:
+                                </div>
+                                <div className="text-sm font-medium text-gray-900">
+                                  {new Date(course.nextAssignmentDue).toLocaleDateString()}
+                                </div>
+                                <button className="mt-2 text-xs text-blue-600 hover:text-blue-800">
+                                  View Details <ChevronRight className="inline w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Enhanced Assignments with Priority */}
+                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-amber-600" />
+                        Pending Reviews
+                      </h2>
+                      <p className="text-gray-600 text-sm mt-1">Review and provide feedback on student submissions</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="bg-amber-50 text-amber-700">
+                        {dashboardData.analytics.pendingAssignments} Pending
+                      </Badge>
+                      <button className="text-gray-500 hover:text-gray-700">
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  
+                  {(!dashboardData.assignments || dashboardData.assignments.length === 0) ? (
+                    <div className="text-center py-8 text-gray-500">
+                      <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                      <p>No pending reviews found.</p>
+                      <p className="text-sm mt-1">Assignments will appear here when they need your review.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {dashboardData.assignments.map((a) => (
+                        <div
+                          key={a.id}
+                          className={`border rounded-xl p-4 transition-all duration-200 hover:shadow-sm ${
+                            a.status === "overdue"
+                              ? "border-red-200 bg-red-50 hover:border-red-300"
+                              : a.status === "completed"
+                                ? "border-green-200 bg-green-50 hover:border-green-300"
+                                : "border-amber-200 bg-amber-50 hover:border-amber-300"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              {getStatusIcon(a.status)}
+                              <div>
+                                <p className="font-semibold text-gray-900">{a.title}</p>
+                                <p className="text-sm text-gray-600">
+                                  Course: {a.courseName} • Due: {new Date(a.dueDate).toLocaleDateString()} • 
+                                  <span className="ml-2">{a.assignedStudents || 0} submissions</span>
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge className={getPriorityColor(a.priority || "low")}>
+                                {(a.priority || "low").charAt(0).toUpperCase() + (a.priority || "low").slice(1)}
+                              </Badge>
+                              <Badge
+                                className={
+                                  a.status === "completed"
+                                    ? "bg-green-100 text-green-800 border-green-200"
+                                    : a.status === "overdue"
+                                      ? "bg-red-100 text-red-800 border-red-200"
+                                      : "bg-amber-100 text-amber-800 border-amber-200"
+                                }
+                              >
+                                {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
+                              </Badge>
+                              <button className="text-blue-600 hover:text-blue-800 ml-2">
+                                <CheckSquare className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* Right Column - Multiple Sections */}
+              <div className="space-y-8">
+                {/* Attendance Summary */}
+                {dashboardData.attendance && (
+                  <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
+                      <Users className="w-5 h-5 text-green-600" />
+                      Team Attendance
+                      {dashboardData.attendance.trend !== 0 && dashboardData.attendance.trend !== undefined && (
+                        <Badge className={`ml-2 ${dashboardData.attendance.trend > 0 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                          {dashboardData.attendance.trend > 0 ? "+" : ""}{dashboardData.attendance.trend}%
+                        </Badge>
+                      )}
+                    </h2>
+                    
+                    <div className="space-y-4">
+                      <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl p-5 text-white text-center">
+                        <div className="text-3xl font-bold mb-2">{attendancePercent}%</div>
+                        <div className="text-green-100 text-sm">Overall Attendance Rate</div>
+                        {dashboardData.attendance.trend !== 0 && dashboardData.attendance.trend !== undefined && (
+                          <div className="text-xs mt-2">
+                            {dashboardData.attendance.trend > 0 ? "↑ Improved by " : "↓ Decreased by "}
+                            {Math.abs(dashboardData.attendance.trend)}% from last week
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center hover:bg-green-100 transition-colors">
+                          <CheckCircle2 className="mx-auto mb-2 text-green-600 w-5 h-5" />
+                          <div className="text-lg font-bold text-green-900">{dashboardData.attendance.present}</div>
+                          <div className="text-xs text-green-700">Present</div>
+                        </div>
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center hover:bg-red-100 transition-colors">
+                          <XCircle className="mx-auto mb-2 text-red-600 w-5 h-5" />
+                          <div className="text-lg font-bold text-red-900">{dashboardData.attendance.absent}</div>
+                          <div className="text-xs text-red-700">Absent</div>
+                        </div>
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-center hover:bg-yellow-100 transition-colors">
+                          <Clock className="mx-auto mb-2 text-yellow-600 w-5 h-5" />
+                          <div className="text-lg font-bold text-yellow-900">{dashboardData.attendance.late}</div>
+                          <div className="text-xs text-yellow-700">Late</div>
+                        </div>
+                      </div>
+                      
+                      <div className="text-center text-sm text-gray-600 pt-2 border-t border-gray-200">
+                        Total Sessions: {dashboardData.attendance.total}
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                {/* Top Performers */}
+                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                      <Trophy className="w-5 h-5 text-amber-600" />
+                      Top Performers
+                    </h2>
+                    <Badge variant="secondary" className="bg-amber-50 text-amber-700">
+                      This Week
+                    </Badge>
+                  </div>
+                  
+                  {(!dashboardData.topPerformers || dashboardData.topPerformers.length === 0) ? (
+                    <div className="text-center py-4 text-gray-500">
+                      <Trophy className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                      <p className="text-sm">No performance data available</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {dashboardData.topPerformers.map((student, index) => (
+                        <div
+                          key={student.id}
+                          className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                        >
+                          <div className="flex-shrink-0 w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-500 rounded-full flex items-center justify-center text-white font-bold">
+                            {index + 1}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-gray-900 truncate">{student.name}</p>
+                            <p className="text-xs text-gray-600 truncate">{student.course}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge className={getGradeBgColor(student.grade)}>
+                              {student.grade.toFixed(1)}%
+                            </Badge>
+                            {student.improvement > 0 && (
+                              <span className="text-xs text-green-600 font-medium">
+                                +{student.improvement}%
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Recent Activities */}
+                <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
+                    <Bell className="w-5 h-5 text-blue-600" />
+                    Recent Activities
+                  </h2>
+                  
+                  {(!dashboardData.recentActivities || dashboardData.recentActivities.length === 0) ? (
+                    <div className="text-center py-4 text-gray-500">
+                      <Bell className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                      <p className="text-sm">No recent activities</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {dashboardData.recentActivities.slice(0, 5).map((activity) => (
+                        <div key={activity.id} className="flex items-start gap-3">
+                          <div className="flex-shrink-0 mt-1">
+                            {getActivityIcon(activity.type)}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-gray-900">
+                              <span className="font-medium">{activity.student}</span> {activity.action}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs text-gray-500">{activity.course}</span>
+                              <span className="text-xs text-gray-400">•</span>
+                              <span className="text-xs text-gray-500">{activity.time}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      {dashboardData.recentActivities.length > 5 && (
+                        <button className="w-full text-center text-sm text-blue-600 hover:text-blue-800 pt-2 border-t border-gray-200">
+                          View all {dashboardData.recentActivities.length} activities
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* Quick Actions */}
+                <section className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl border border-indigo-100 p-6">
+                  <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 mb-6">
+                    <Zap className="w-5 h-5 text-indigo-600" />
+                    Quick Actions
+                  </h2>
+                  
+                  <div className="grid grid-cols-2 gap-3">
+                    <button className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:border-indigo-300 hover:shadow-sm transition-all">
+                      <MessageSquare className="w-5 h-5 text-indigo-600 mx-auto mb-2" />
+                      <span className="text-sm font-medium text-gray-900">Send Announcement</span>
+                    </button>
+                    
+                    <button className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:border-indigo-300 hover:shadow-sm transition-all">
+                      <FileText className="w-5 h-5 text-indigo-600 mx-auto mb-2" />
+                      <span className="text-sm font-medium text-gray-900">Create Report</span>
+                    </button>
+                    
+                    <button className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:border-indigo-300 hover:shadow-sm transition-all">
+                      <Users className="w-5 h-5 text-indigo-600 mx-auto mb-2" />
+                      <span className="text-sm font-medium text-gray-900">Schedule Meeting</span>
+                    </button>
+                    
+                    <button className="bg-white border border-gray-200 rounded-lg p-3 text-center hover:border-indigo-300 hover:shadow-sm transition-all">
+                      <TrendingUp className="w-5 h-5 text-indigo-600 mx-auto mb-2" />
+                      <span className="text-sm font-medium text-gray-900">View Analytics</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </>
+        ) : !loading && !dashboardData && !error ? (
+          <div className="text-center py-12">
+            <div className="bg-yellow-50 border border-yellow-200 rounded-2xl p-8 max-w-md mx-auto">
+              <AlertCircle className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">No Dashboard Data</h3>
+              <p className="text-gray-600 mb-4">Unable to load dashboard information.</p>
+              <button 
+                onClick={() => window.location.reload()}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </DashboardLayout>
   );

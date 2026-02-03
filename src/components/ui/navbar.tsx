@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
+import { getStorage, ref, getDownloadURL } from "firebase/storage";
+import { app } from "@/lib/firebaseClient";
 
 // Add Blog categories to menuItems
 const menuItems = [
@@ -43,15 +45,7 @@ const menuItems = [
       { label: "Business", href: "/departments/business" },
       { label: "Humanities", href: "/departments/humanities" },
       { label: "Sciences", href: "/departments/sciences" },
-    ],
-  },
-  {
-    title: "Student Life",
-    links: [
-      { label: "Clubs & Organizations", href: "/student-life/clubs" },
-      { label: "Housing & Dining", href: "/student-life/housing" },
-      { label: "Health & Wellness", href: "/student-life/health" },
-      { label: "Career Services", href: "/student-life/careers" },
+      { label: "Medicine", href: "/departments/medicine" },
     ],
   },
   {
@@ -63,37 +57,136 @@ const menuItems = [
       { label: "Contact Us", href: "/resources/contact" },
     ],
   },
+  {
+    title: "Research",
+    links: [
+      { label: "Research Centers", href: "/research/centers" },
+      { label: "Publications", href: "/research/publications" },
+      { label: "Grants & Funding", href: "/research/grants" },
+      { label: "Research Ethics", href: "/research/ethics" },
+      { label: "Labs & Facilities", href: "/research/facilities" },
+      { label: "Conferences", href: "/research/conferences" },
+    ],
+  },
+  {
+    title: "Student Tools",
+    links: [
+      { label: "Grade Calculator", href: "/tools/grade-calculator" },
+      { label: "Schedule Planner", href: "/tools/schedule-planner" },
+      { label: "GPA Calculator", href: "/tools/gpa-calculator" },
+    ],
+  },
 ];
+
+// Cache for profile images - outside component to persist across renders
+const profileImageCache = new Map<string, string>();
 
 export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+  const [user, setUser] = useState<{ 
+    fullName: string; 
+    role: string; 
+    profilePicture?: string;
+    profileImage?: string;
+    id?: string;
+  } | null>(null);
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [imageLoading, setImageLoading] = useState(false);
 
   const hoverTimeout = useRef<NodeJS.Timeout | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  
+  // Refs to track if we've already loaded
+  const hasLoadedUserRef = useRef(false);
+  const hasLoadedImageRef = useRef(false);
 
-  // Function to load user from localStorage
-  const loadUserFromStorage = () => {
-    if (typeof window !== "undefined") {
-      try {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          setUser(JSON.parse(storedUser));
-        } else {
-          setUser(null);
-        }
-      } catch (error) {
-        console.error("Error parsing user data:", error);
-        setUser(null);
+  // Function to get download URL from Firebase Storage
+  const getProfileImageUrl = async (storagePathOrGsUrl: string, userId?: string): Promise<string | null> => {
+    try {
+      // Create cache key using userId if available
+      const cacheKey = userId ? `${userId}:${storagePathOrGsUrl}` : storagePathOrGsUrl;
+      
+      // Check cache first
+      if (profileImageCache.has(cacheKey)) {
+        return profileImageCache.get(cacheKey) || null;
       }
+
+      const storage = getStorage(app);
+      
+      // Handle both gs:// URLs and storage paths
+      let path = storagePathOrGsUrl;
+      if (storagePathOrGsUrl.startsWith('gs://')) {
+        // Extract path from gs:// URL
+        const match = storagePathOrGsUrl.match(/gs:\/\/[^\/]+\/(.+)/);
+        if (match) {
+          path = match[1];
+        }
+      }
+      
+      const storageRef = ref(storage, path);
+      const downloadURL = await getDownloadURL(storageRef);
+      
+      // Store in cache
+      profileImageCache.set(cacheKey, downloadURL);
+      return downloadURL;
+    } catch (error) {
+      console.error("Error getting profile image URL:", error);
+      return null;
     }
   };
 
-  // Load user on initial mount
+  // Function to load user from localStorage - ONLY ONCE
+  const loadUserFromStorage = async () => {
+    if (typeof window === "undefined" || hasLoadedUserRef.current) return;
+    
+    try {
+      const storedUser = localStorage.getItem("user");
+      if (storedUser) {
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
+        hasLoadedUserRef.current = true;
+        
+        // Check if user has a profile image
+        const profileImage = parsedUser.profileImage || parsedUser.profilePicture;
+        
+        if (profileImage && !hasLoadedImageRef.current) {
+          hasLoadedImageRef.current = true;
+          setImageLoading(true);
+          
+          try {
+            const downloadUrl = await getProfileImageUrl(profileImage, parsedUser.id);
+            if (downloadUrl) {
+              setProfileImageUrl(downloadUrl);
+            } else {
+              setProfileImageUrl(null);
+            }
+          } catch (error) {
+            console.error("Failed to load profile image:", error);
+            setProfileImageUrl(null);
+          } finally {
+            setImageLoading(false);
+          }
+        } else if (!profileImage) {
+          setProfileImageUrl(null);
+        }
+      } else {
+        setUser(null);
+        setProfileImageUrl(null);
+        hasLoadedUserRef.current = true;
+      }
+    } catch (error) {
+      console.error("Error parsing user data:", error);
+      setUser(null);
+      setProfileImageUrl(null);
+      hasLoadedUserRef.current = true;
+    }
+  };
+
+  // Load user on initial mount - ONLY ONCE
   useEffect(() => {
     loadUserFromStorage();
   }, []);
@@ -102,6 +195,9 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (event.key === "user") {
+        // Reset refs when storage changes (login/logout)
+        hasLoadedUserRef.current = false;
+        hasLoadedImageRef.current = false;
         loadUserFromStorage();
       }
     };
@@ -110,6 +206,8 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
     
     // Also listen for custom events (for same-tab login/logout)
     const handleUserChange = () => {
+      hasLoadedUserRef.current = false;
+      hasLoadedImageRef.current = false;
       loadUserFromStorage();
     };
 
@@ -121,19 +219,7 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
     };
   }, []);
 
-  // Dispatch custom event when user logs in
-  const dispatchUserChangeEvent = () => {
-    window.dispatchEvent(new Event("user-changed"));
-  };
-
-  // Also add an interval to check for changes (fallback)
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      loadUserFromStorage();
-    }, 2000); // Check every 2 seconds
-
-    return () => clearInterval(intervalId);
-  }, []);
+  // REMOVED the 2-second interval - this was causing unnecessary reloads!
 
   useEffect(() => {
     const handleScroll = () => {
@@ -156,6 +242,7 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
     if (hoverTimeout.current) clearTimeout(hoverTimeout.current);
     setOpenIndex(idx);
   };
+  
   const handleMouseLeave = () => {
     hoverTimeout.current = setTimeout(() => setOpenIndex(null), 200);
   };
@@ -163,17 +250,22 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
   const handleLogout = () => {
     localStorage.removeItem("user");
     setUser(null);
+    setProfileImageUrl(null);
     setProfileDropdownOpen(false);
     
+    // Clear user-related cache
+    profileImageCache.clear();
+    hasLoadedUserRef.current = false;
+    hasLoadedImageRef.current = false;
+    
     // Dispatch event to notify other components
-    dispatchUserChangeEvent();
+    window.dispatchEvent(new Event("user-changed"));
     
     // Redirect to home
     window.location.href = "/";
   };
 
   const firstName = user?.fullName ? user.fullName.split(" ")[0] : "";
-
   const navbarTopClass = bannerOpen ? "top-[0px]" : "top-0";
 
   return (
@@ -279,14 +371,20 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
                 <div className="relative">
                   <div className="absolute inset-0 bg-white/10 rounded-full blur-sm group-hover:blur transition-all duration-300"></div>
                   <div className="relative w-11 h-11 rounded-full border-2 border-white/30 shadow-lg group-hover:border-indigo-300 transition-all duration-300 overflow-hidden bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-                    {user.profilePicture ? (
+                    {profileImageUrl && !imageLoading ? (
                       <Image
-                        src={user.profilePicture}
+                        src={profileImageUrl}
                         alt="Profile"
                         width={44}
                         height={44}
                         className="w-full h-full object-cover"
+                        unoptimized={true}
+                        priority={true} // Add priority for faster loading
                       />
+                    ) : imageLoading ? (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      </div>
                     ) : (
                       <span className="text-white font-bold text-lg">
                         {user.fullName?.charAt(0) || "U"}
@@ -391,7 +489,7 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
 
       {/* Mobile Menu */}
       <div className={`lg:hidden bg-gradient-to-b from-indigo-900 to-purple-900/95 backdrop-blur-lg border-t border-white/10 transition-all duration-500 overflow-hidden ${
-        mobileMenuOpen ? "max-h-[80vh] opacity-100" : "max-h-0 opacity-0"
+        mobileMenuOpen ? "max-h-[100vh] opacity-100" : "max-h-0 opacity-0"
       }`}>
         <div className="p-6 space-y-6">
           {menuItems.map((item) => (
@@ -425,14 +523,20 @@ export default function Navbar({ bannerOpen }: { bannerOpen: boolean }) {
               <div className="space-y-4">
                 <div className="flex items-center gap-3 px-4 py-3 bg-white/10 rounded-xl">
                   <div className="w-12 h-12 rounded-full border-2 border-white/30 overflow-hidden bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-                    {user.profilePicture ? (
+                    {profileImageUrl && !imageLoading ? (
                       <Image
-                        src={user.profilePicture}
+                        src={profileImageUrl}
                         alt="Profile"
                         width={48}
                         height={48}
                         className="w-full h-full object-cover"
+                        unoptimized={true}
+                        priority={true}
                       />
+                    ) : imageLoading ? (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      </div>
                     ) : (
                       <span className="text-white font-bold text-xl">
                         {user.fullName?.charAt(0) || "U"}

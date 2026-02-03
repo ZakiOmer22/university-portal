@@ -3,12 +3,12 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { 
-  FiMail, 
-  FiLock, 
-  FiEye, 
-  FiEyeOff, 
-  FiUser, 
+import {
+  FiMail,
+  FiLock,
+  FiEye,
+  FiEyeOff,
+  FiUser,
   FiArrowRight,
   FiGithub,
   FiTwitter,
@@ -16,166 +16,285 @@ import {
 } from "react-icons/fi";
 import { motion } from "framer-motion";
 
+/* ================= TYPES ================= */
+
+type Role = "student" | "teacher" | "admin" | "parent" | "employee" | "staff" | "examination" | "hr" | "leader" | "finance" | "registrar";
+
+type AuthUser = {
+  uid: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  roles: Role[];
+  activated: boolean;
+  isActive: boolean;
+  isApproved: boolean;
+};
+
+type LoginSuccess = {
+  user: AuthUser;
+};
+
+type LoginFailure = {
+  error: string;
+};
+
+type LoginResponse = LoginSuccess | LoginFailure;
+
+type DemoUser = {
+  fullName: string;
+  role: Role;
+  password: string;
+};
+
+/* ================= COMPONENT ================= */
+
 export default function LoginPage() {
   const router = useRouter();
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
+
+  const [formData, setFormData] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
-  // Redirect if already logged in
-  useEffect(() => {
-    const checkAuth = () => {
-      try {
-        const userRaw = localStorage.getItem("user");
-        if (userRaw) {
-          const user = JSON.parse(userRaw);
-          if (user?.activated) {
-            router.replace("/dashboard");
-          } else {
-            router.replace("/auth/activation-pending");
-          }
-        }
-      } catch {
-        // Ignore invalid localStorage data
-      }
-    };
+  /* ================= AUTO REDIRECT ================= */
 
-    checkAuth();
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (!raw) return;
+
+      const user: AuthUser = JSON.parse(raw);
+      router.replace(user.activated ? "/dashboard" : "/auth/activation-pending");
+    } catch {
+      localStorage.removeItem("user");
+    }
   }, [router]);
 
-  const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
+  /* ================= REMEMBER EMAIL ================= */
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-
-    if (!formData.email.trim() || !formData.password.trim()) {
-      toast.error("Please enter both email and password.", { 
-        duration: 3000,
-        position: "top-center"
-      });
-      return;
-    }
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
-      toast.error("Please enter a valid email address.", {
-        duration: 3000,
-        position: "top-center"
-      });
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      // Simulate API call - replace with your actual API endpoint
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          email: formData.email.toLowerCase().trim(), 
-          password: formData.password,
-          rememberMe 
-        }),
-      });
-
-      const data = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(data.error || "Invalid email or password");
-      }
-
-      // Store the user in localStorage
-      localStorage.setItem("user", JSON.stringify(data.user));
-      
-      // Store remember me preference
-      if (rememberMe) {
-        localStorage.setItem("rememberMe", "true");
-        localStorage.setItem("savedEmail", formData.email);
-      } else {
-        localStorage.removeItem("rememberMe");
-        localStorage.removeItem("savedEmail");
-      }
-
-      if (!data.user?.activated) {
-        toast.error("Your account is not activated yet. Please check your email for activation instructions.", { 
-          duration: 5000,
-          position: "top-center"
-        });
-        router.push("/auth/activation-pending");
-        return;
-      }
-
-      toast.success(`Welcome back, ${data.user.fullName || data.user.email.split('@')[0]}!`, { 
-        duration: 3000,
-        position: "top-center"
-      });
-      
-      // Add a small delay to show the success message
-      setTimeout(() => {
-        router.push("/dashboard");
-      }, 1000);
-
-    } catch (err) {
-      console.error("Login error:", err);
-      const message =
-        err instanceof Error
-          ? err.message
-          : typeof err === "string"
-          ? err
-          : "Something went wrong. Please try again later.";
-      toast.error(message, { 
-        duration: 4000,
-        position: "top-center"
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // Load saved email if remember me was checked
   useEffect(() => {
-    const savedEmail = localStorage.getItem("savedEmail");
     const remember = localStorage.getItem("rememberMe");
-    
+    const savedEmail = localStorage.getItem("savedEmail");
+
     if (remember && savedEmail) {
       setFormData(prev => ({ ...prev, email: savedEmail }));
       setRememberMe(true);
     }
   }, []);
 
-  const handleDemoLogin = (role: string) => {
-    const demoAccounts = {
-      student: { email: "student@mail.com", password: "1234" },
-      teacher: { email: "teacher@mail.com", password: "1234" },
-      admin: { email: "admin@mail.com", password: "1234" },
-      parent: { email: "parent@mail.com", password: "1234" },
-      employee: { email: "employee@mail.com", password: "1234" }
-    };
+  /* ================= HELPERS ================= */
 
-    const account = demoAccounts[role as keyof typeof demoAccounts];
-    setFormData(account);
-    toast.info(`Demo ${role} credentials loaded. Click login to continue.`, {
-      duration: 4000,
+  const handleInputChange = (field: "email" | "password", value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  /* ================= DEMO ================= */
+
+  const demoAccountsByRole: Record<Role, { email: string; fullName: string; role: Role; password: string; }> = {
+    student: {
+      email: "student@mail.com",
+      fullName: "Demo Student",
+      role: "student",
+      password: "12345678",
+    },
+    teacher: {
+      email: "teacher@mail.com",
+      fullName: "Demo Teacher",
+      role: "teacher",
+      password: "12345678",
+    },
+    admin: {
+      email: "admin@mail.com",
+      fullName: "Demo Admin",
+      role: "admin",
+      password: "12345678",
+    },
+    parent: {
+      email: "parent@mail.com",
+      fullName: "Demo Parent",
+      role: "parent",
+      password: "12345678",
+    },
+    staff: {
+      email: "staff@mail.com",
+      fullName: "Demo Staff",
+      role: "staff",
+      password: "12345678",
+    },
+    examination: {
+      email: "examination@mail.com",
+      fullName: "Demo Examination Officer",
+      role: "examination",
+      password: "12345678",
+    },
+    hr: {
+      email: "hr@mail.com",
+      fullName: "Demo HR Manager",
+      role: "hr",
+      password: "12345678",
+    },
+    leader: {
+      email: "leader@mail.com",
+      fullName: "Demo Class Leader",
+      role: "leader",
+      password: "12345678",
+    },
+    finance: {
+      email: "finance@mail.com",
+      fullName: "Demo Finance Officer",
+      role: "finance",
+      password: "12345678",
+    },
+    registrar: {
+      email: "registrar@mail.com",
+      fullName: "Demo Registrar",
+      role: "registrar",
+      password: "12345678",
+    },
+    employee: {
+      email: "",
+      fullName: "",
+      role: "student",
+      password: ""
+    }
+  };
+
+  const handleDemoLogin = (role: Role) => {
+    const account = demoAccountsByRole[role];
+    setFormData(prev => ({ ...prev, email: account.email, password: account.password }));
+
+    toast.info(`Demo ${role} credentials loaded. Click Sign In.`, {
+      duration: 3000,
       position: "top-center"
     });
   };
 
+  /* ================= SUBMIT ================= */
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+
+    const DEMO_USERS_BY_EMAIL: Record<string, DemoUser> = {
+      "student@mail.com": {
+        fullName: "Demo Student",
+        role: "student",
+        password: "12345678"
+      },
+      "teacher@mail.com": {
+        fullName: "Demo Teacher",
+        role: "teacher",
+        password: "12345678"
+      },
+      "admin@mail.com": {
+        fullName: "Demo Admin",
+        role: "admin",
+        password: "12345678"
+      },
+      "parent@mail.com": {
+        fullName: "Demo Parent",
+        role: "parent",
+        password: "12345678"
+      },
+      "staff@mail.com": {
+        fullName: "Demo Staff",
+        role: "staff",
+        password: "12345678"
+      },
+      "examination@mail.com": {
+        fullName: "Demo Examination Officer",
+        role: "examination",
+        password: "12345678"
+      },
+      "hr@mail.com": {
+        fullName: "Demo HR Manager",
+        role: "hr",
+        password: "12345678"
+      },
+      "leader@mail.com": {
+        fullName: "Demo Class Leader",
+        role: "leader",
+        password: "12345678"
+      },
+      "finance@mail.com": {
+        fullName: "Demo Finance Officer",
+        role: "finance",
+        password: "12345678"
+      },
+      "registrar@mail.com": {
+        fullName: "Demo Registrar",
+        role: "registrar",
+        password: "12345678"
+      },
+    };
+
+    try {
+      const email = formData.email.trim().toLowerCase();
+      let password = formData.password;
+
+      if (!email || !password) {
+        throw new Error("Please enter both email and password.");
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error("Invalid email address.");
+      }
+
+      if (DEMO_USERS_BY_EMAIL[email]) {
+        password = DEMO_USERS_BY_EMAIL[email].password;
+      }
+
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, rememberMe })
+      });
+
+      const data: LoginResponse = await res.json();
+
+      if ("error" in data) {
+        throw new Error(data.error);
+      }
+
+      const user = data.user;
+
+      localStorage.setItem("user", JSON.stringify(user));
+
+      if (rememberMe) {
+        localStorage.setItem("rememberMe", "true");
+        localStorage.setItem("savedEmail", email);
+      } else {
+        localStorage.removeItem("rememberMe");
+        localStorage.removeItem("savedEmail");
+      }
+
+      if (!user.activated) {
+        router.push("/auth/activation-pending");
+        return;
+      }
+
+      toast.success(`Welcome back, ${user.fullName}!`, {
+        duration: 3000,
+        position: "top-center"
+      });
+
+      router.push("/dashboard");
+
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Something went wrong.",
+        { duration: 4000, position: "top-center" }
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-6xl flex flex-col lg:flex-row rounded-2xl overflow-hidden shadow-2xl">
         {/* Left Side - Brand/Info */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, x: -50 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6 }}
@@ -188,16 +307,12 @@ export default function LoginPage() {
               </div>
               <h1 className="text-2xl font-bold">University Portal</h1>
             </div>
-            
             <h2 className="text-4xl lg:text-5xl font-bold leading-tight">
               Welcome Back to Your Learning Journey
             </h2>
-            
             <p className="text-blue-100 text-lg leading-relaxed">
               Access your courses, connect with peers, and continue your educational path with our comprehensive learning platform.
             </p>
-
-            {/* Features List */}
             <div className="space-y-4 mt-8">
               <div className="flex items-center gap-3">
                 <div className="w-6 h-6 bg-white/20 rounded-full flex items-center justify-center">
@@ -222,7 +337,7 @@ export default function LoginPage() {
         </motion.div>
 
         {/* Right Side - Login Form */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, x: 50 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
@@ -237,14 +352,22 @@ export default function LoginPage() {
             {/* Demo Accounts */}
             <div className="mb-6">
               <p className="text-sm text-gray-600 mb-3 text-center">Quick demo access:</p>
-              <div className="flex gap-2 justify-center">
-                {['student', 'teacher', 'admin', 'parent', 'employee'].map((role) => (
+              <div className="flex flex-wrap gap-2 justify-center">
+                {['student', 'teacher', 'admin', 'parent', 'staff', 'examination', 'hr', 'leader', 'finance', 'registrar'].map((role) => (
                   <button
                     key={role}
-                    onClick={() => handleDemoLogin(role)}
-                    className="px-3 py-2 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors capitalize"
+                    onClick={() => handleDemoLogin(role as Role)}
+                    disabled={loading}
+                    className="px-3 py-2 text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed capitalize flex items-center gap-1"
                   >
-                    {role}
+                    {loading ? (
+                      <>
+                        <span className="w-2 h-2 border border-gray-600 border-t-transparent rounded-full animate-spin" />
+                        {role}
+                      </>
+                    ) : (
+                      role
+                    )}
                   </button>
                 ))}
               </div>
@@ -253,9 +376,7 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Email */}
               <div className="space-y-2">
-                <label htmlFor="email" className="text-sm font-medium text-gray-700">
-                  Email Address
-                </label>
+                <label htmlFor="email" className="text-sm font-medium text-gray-700">Email Address</label>
                 <div className="relative">
                   <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg" />
                   <input
@@ -274,15 +395,8 @@ export default function LoginPage() {
               {/* Password */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label htmlFor="password" className="text-sm font-medium text-gray-700">
-                    Password
-                  </label>
-                  <a 
-                    href="/auth/forgot-password" 
-                    className="text-sm text-blue-600 hover:text-blue-700 hover:underline transition-colors"
-                  >
-                    Forgot password?
-                  </a>
+                  <label htmlFor="password" className="text-sm font-medium text-gray-700">Password</label>
+                  <a href="/auth/forgot-password" className="text-sm text-blue-600 hover:text-blue-700 hover:underline transition-colors">Forgot password?</a>
                 </div>
                 <div className="relative">
                   <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg" />
@@ -307,7 +421,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Remember Me & Forgot Password */}
+              {/* Remember Me */}
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -352,22 +466,13 @@ export default function LoginPage() {
 
             {/* Social Login */}
             <div className="grid grid-cols-3 gap-3 mb-8">
-              <button 
-                className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700"
-                disabled={loading}
-              >
+              <button className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700" disabled={loading}>
                 <FiGithub className="text-lg" />
               </button>
-              <button 
-                className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700"
-                disabled={loading}
-              >
+              <button className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700" disabled={loading}>
                 <FiTwitter className="text-lg" />
               </button>
-              <button 
-                className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700"
-                disabled={loading}
-              >
+              <button className="flex items-center justify-center gap-2 p-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-gray-700" disabled={loading}>
                 <FiPhone className="text-lg" />
               </button>
             </div>
@@ -376,10 +481,7 @@ export default function LoginPage() {
             <div className="text-center">
               <p className="text-gray-600">
                 Don&apos;t have an account?{" "}
-                <a 
-                  href="/auth/register" 
-                  className="text-blue-600 hover:text-blue-700 font-semibold hover:underline transition-colors"
-                >
+                <a href="/auth/register" className="text-blue-600 hover:text-blue-700 font-semibold hover:underline transition-colors">
                   Create account
                 </a>
               </p>
@@ -388,7 +490,7 @@ export default function LoginPage() {
             {/* Security Notice */}
             <div className="mt-6 p-3 bg-blue-50 rounded-lg border border-blue-200">
               <p className="text-xs text-blue-700 text-center">
-                🔒 Your login information is encrypted and secure
+                Your login information is encrypted and secure
               </p>
             </div>
           </div>

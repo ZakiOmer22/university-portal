@@ -14,7 +14,7 @@ import EmployeeLayout from "@/components/employee/DashboardLayout";
 import HRLayout from "@/components/hr/DashboardLayout";
 import FinanceLayout from "@/components/finance/DashboardLayout";
 import ExaminationLayout from "@/components/examination/DashboardLayout";
-
+import { AuthProvider } from "./contexts/AuthContext";
 interface Props {
   children: React.ReactNode;
 }
@@ -74,20 +74,22 @@ export default function ClientLayoutSwitcher({ children }: Props) {
   return (
     <>
       <div className={`min-h-screen flex flex-col ${isFooterExpanded ? 'overflow-hidden' : ''}`}>
-        <GradientBanner onClose={closeBanner} />
-        <Toaster richColors />
-        <Navbar bannerOpen={bannerOpen} />
-        
-        {/* Main content area */}
-        <main className="flex-1">
-          {children}
-        </main>
-        
-        {/* Regular Footer */}
-        <Footer />
-        
-        {/* Expandable Footer */}
-        <FooterPoweredBy onExpandChange={handleFooterExpand} />
+        <AuthProvider>
+          <GradientBanner onClose={closeBanner} />
+          <Toaster richColors />
+          <Navbar bannerOpen={bannerOpen} />
+
+          {/* Main content area */}
+          <main className="flex-1">
+            {children}
+          </main>
+
+          {/* Regular Footer */}
+          <Footer />
+
+          {/* Expandable Footer */}
+          <FooterPoweredBy onExpandChange={handleFooterExpand} />
+        </AuthProvider>
       </div>
     </>
   );

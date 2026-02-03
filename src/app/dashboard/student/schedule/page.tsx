@@ -1,229 +1,331 @@
+// app/dashboard/student/schedule/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/student/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Calendar, Clock, MapPin, User, ChevronLeft, ChevronRight, BookOpen } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle, Calendar, Clock, MapPin, User, ChevronLeft, ChevronRight, BookOpen, Loader2 } from "lucide-react";
 
-interface ScheduleItem {
+interface CourseSchedule {
     id: string;
-    day: string; // Monday, Tuesday, etc.
-    start: string; // "HH:mm"
-    end: string;
+    sectionId: string;
+    courseId: string;
     courseCode: string;
     courseName: string;
-    teacher: string;
-    teacherAvatar?: string;
+    teacherName: string;
+    teacherId: string;
     room: string;
-    semesterNumber: number;
-    type?: "lecture" | "lab" | "tutorial";
+    building: string;
+    dayOfWeek: number; // 1=Monday, 7=Sunday
+    startTime: string; // "HH:mm" format
+    endTime: string; // "HH:mm" format
+    semester: string;
+    academicYear: number;
+    type: "lecture" | "lab" | "tutorial" | "seminar";
+    credits: number;
     color?: string;
 }
 
-// Dummy data for one semester
-const dummySchedule: ScheduleItem[] = [
-    {
-        id: "1",
-        day: "Monday",
-        start: "08:00",
-        end: "09:30",
-        courseCode: "CS101",
-        courseName: "Introduction to Computer Science",
-        teacher: "Dr. Smith",
-        teacherAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        room: "A101",
-        semesterNumber: 1,
-        type: "lecture",
-        color: "from-blue-500 to-cyan-600"
-    },
-    {
-        id: "2",
-        day: "Monday",
-        start: "10:00",
-        end: "11:30",
-        courseCode: "MA101",
-        courseName: "Calculus I",
-        teacher: "Prof. Lee",
-        teacherAvatar: "https://randomuser.me/api/portraits/women/44.jpg",
-        room: "B203",
-        semesterNumber: 1,
-        type: "lecture",
-        color: "from-purple-500 to-pink-600"
-    },
-    {
-        id: "3",
-        day: "Tuesday",
-        start: "08:00",
-        end: "09:30",
-        courseCode: "CS201",
-        courseName: "Data Structures and Algorithms",
-        teacher: "Dr. Kim",
-        teacherAvatar: "https://randomuser.me/api/portraits/men/55.jpg",
-        room: "C301",
-        semesterNumber: 1,
-        type: "lecture",
-        color: "from-green-500 to-emerald-600"
-    },
-    {
-        id: "4",
-        day: "Tuesday",
-        start: "14:00",
-        end: "16:30",
-        courseCode: "CS201",
-        courseName: "Data Structures Lab",
-        teacher: "Dr. Kim",
-        teacherAvatar: "https://randomuser.me/api/portraits/men/55.jpg",
-        room: "Lab A",
-        semesterNumber: 1,
-        type: "lab",
-        color: "from-green-500 to-emerald-600"
-    },
-    {
-        id: "5",
-        day: "Wednesday",
-        start: "10:00",
-        end: "11:30",
-        courseCode: "PH101",
-        courseName: "Physics I",
-        teacher: "Dr. Carter",
-        teacherAvatar: "https://randomuser.me/api/portraits/men/68.jpg",
-        room: "D110",
-        semesterNumber: 1,
-        type: "lecture",
-        color: "from-orange-500 to-red-600"
-    },
-    {
-        id: "6",
-        day: "Thursday",
-        start: "09:00",
-        end: "10:30",
-        courseCode: "CS301",
-        courseName: "Advanced Algorithms",
-        teacher: "Dr. Smith",
-        teacherAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        room: "A101",
-        semesterNumber: 1,
-        type: "lecture",
-        color: "from-indigo-500 to-purple-600"
-    },
-    {
-        id: "7",
-        day: "Friday",
-        start: "11:00",
-        end: "12:30",
-        courseCode: "MA201",
-        courseName: "Linear Algebra",
-        teacher: "Prof. Lee",
-        teacherAvatar: "https://randomuser.me/api/portraits/women/44.jpg",
-        room: "B203",
-        semesterNumber: 1,
-        type: "lecture",
-        color: "from-pink-500 to-rose-600"
-    },
-    {
-        id: "8",
-        day: "Friday",
-        start: "13:00",
-        end: "14:30",
-        courseCode: "ENG101",
-        courseName: "Academic Writing",
-        teacher: "Ms. Johnson",
-        teacherAvatar: "https://randomuser.me/api/portraits/women/23.jpg",
-        room: "E205",
-        semesterNumber: 1,
-        type: "tutorial",
-        color: "from-amber-500 to-yellow-600"
-    },
-];
-
-// Helper: get day name of today in English Monday..Friday
-function getTodayDayName() {
-    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const today = new Date();
-    return days[today.getDay()];
+interface StudentEnrollment {
+    id: string;
+    studentId: string;
+    sectionId: string;
+    courseId: string;
+    courseCode: string;
+    courseName: string;
+    status: "enrolled" | "dropped" | "completed";
+    semester: string;
+    academicYear: number;
 }
 
-// Helper: convert "HH:mm" to minutes since midnight for easy comparison
-function timeToMinutes(t: string) {
+interface ScheduleResponse {
+    schedule: CourseSchedule[];
+    enrollments: StudentEnrollment[];
+    currentSemester: string;
+    academicYear: number;
+}
+
+interface TodaySchedule {
+    currentClass: CourseSchedule | null;
+    upcomingClasses: CourseSchedule[];
+    completedClasses: CourseSchedule[];
+}
+
+interface UserData {
+    fullName: string;
+    role: string;
+    profilePicture?: string;
+    id: string;
+}
+
+// Helper: get day name from day number (1=Monday, 7=Sunday)
+function getDayName(dayNumber: number): string {
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    return days[dayNumber - 1] || "Unknown";
+}
+
+// Helper: get day number from day name
+function getDayNumber(dayName: string): number {
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    return days.indexOf(dayName) + 1;
+}
+
+// Helper: convert "HH:mm" to minutes since midnight
+function timeToMinutes(t: string): number {
     const [h, m] = t.split(":").map(Number);
     return h * 60 + m;
 }
 
-function formatTime(time: string) {
+function formatTime(time: string): string {
     const [hours, minutes] = time.split(':').map(Number);
     const period = hours >= 12 ? 'PM' : 'AM';
     const formattedHours = hours % 12 || 12;
     return `${formattedHours}:${minutes.toString().padStart(2, '0')} ${period}`;
 }
 
+// Helper: get current day number (1=Monday, 7=Sunday)
+function getTodayDayNumber(): number {
+    const day = new Date().getDay(); // 0=Sunday, 1=Monday, etc.
+    return day === 0 ? 7 : day; // Convert to 1=Monday, 7=Sunday
+}
+
+// Helper: get current time in minutes
+function getCurrentTimeMinutes(): number {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+}
+
+// Helper: generate color based on course code
+function getCourseColor(courseCode: string): string {
+    const colors = [
+        "border-l-blue-500 bg-blue-50",
+        "border-l-green-500 bg-green-50",
+        "border-l-purple-500 bg-purple-50",
+        "border-l-amber-500 bg-amber-50",
+        "border-l-pink-500 bg-pink-50",
+        "border-l-indigo-500 bg-indigo-50",
+        "border-l-emerald-500 bg-emerald-50",
+        "border-l-rose-500 bg-rose-50",
+        "border-l-cyan-500 bg-cyan-50",
+        "border-l-violet-500 bg-violet-50",
+    ];
+
+    // Simple hash function based on course code
+    let hash = 0;
+    for (let i = 0; i < courseCode.length; i++) {
+        hash = courseCode.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % colors.length;
+    return colors[index];
+}
+
 export default function StudentSchedulePage() {
     const [loading, setLoading] = useState(true);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
+    const [schedule, setSchedule] = useState<CourseSchedule[]>([]);
+    const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
+    const [currentSemester, setCurrentSemester] = useState<string>("");
+    const [academicYear, setAcademicYear] = useState<number>(0);
     const [currentWeek, setCurrentWeek] = useState(0);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
-        setTimeout(() => setLoading(false), 900);
-    }, []);
+        async function fetchScheduleData() {
+            try {
+                setLoading(true);
+                setError(null);
 
-    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-    const today = getTodayDayName();
+                // Get user from localStorage for UI display
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    const parsedUser = JSON.parse(storedUser) as UserData;
+                    setUser(parsedUser);
+                    
+                    if (parsedUser.role !== 'student') {
+                        setError("Schedule is only available for students");
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    // User should be logged in and redirected by middleware
+                    setError("Please log in to view your schedule");
+                    setLoading(false);
+                    return;
+                }
 
-    // Filter schedule only for semester 1
-    const schedule = dummySchedule.filter((s) => s.semesterNumber === 1);
+                console.log('Fetching schedule data from API...');
+                
+                // Simple fetch - cookies are sent automatically with credentials: 'include'
+                const response = await fetch('/api/students/schedule', {
+                    method: 'GET',
+                    credentials: 'include', // This sends cookies automatically
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
 
-    // Get next class for each day
-    function getNextCourseForDay(day: string) {
-        const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
-        const todayCourses = schedule.filter((s) => s.day === day);
-        const upcoming = todayCourses.filter((c) => timeToMinutes(c.start) >= nowMinutes);
-        
-        if (upcoming.length > 0) {
-            upcoming.sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-            return upcoming[0];
-        } else if (todayCourses.length > 0) {
-            todayCourses.sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-            return todayCourses[0];
-        }
-        return null;
-    }
+                console.log('API Response status:', response.status, response.statusText);
 
-    // Get current/upcoming class
-    const getCurrentClass = () => {
-        const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
-        const todayCourses = schedule.filter(s => s.day === today);
-        
-        for (const course of todayCourses) {
-            const start = timeToMinutes(course.start);
-            const end = timeToMinutes(course.end);
-            if (nowMinutes >= start && nowMinutes <= end) {
-                return course;
+                if (response.ok) {
+                    const data = await response.json() as ScheduleResponse;
+                    console.log('Schedule data received successfully');
+                    
+                    // Filter only enrolled courses
+                    const enrolledCourseIds = data.enrollments
+                        .filter(e => e.status === 'enrolled')
+                        .map(e => e.courseId);
+
+                    const enrolledSchedule = data.schedule.filter(s => 
+                        enrolledCourseIds.includes(s.courseId)
+                    );
+
+                    setSchedule(enrolledSchedule);
+                    setEnrollments(data.enrollments);
+                    setCurrentSemester(data.currentSemester);
+                    setAcademicYear(data.academicYear);
+                    setError(null);
+                    
+                    console.log(`Loaded ${enrolledSchedule.length} schedule items for ${enrolledCourseIds.length} enrolled courses`);
+                } else {
+                    // Try to get error details
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        // Authentication failed - token expired or invalid
+                        // Clear localStorage and show error
+                        localStorage.removeItem("user");
+                        throw new Error('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        throw new Error('Access denied. Schedule is only available for students.');
+                    } else if (response.status === 404) {
+                        // No schedule data found
+                        setSchedule([]);
+                        setEnrollments([]);
+                        setCurrentSemester("Not Available");
+                        setAcademicYear(new Date().getFullYear());
+                        setError("No schedule data found for your account.");
+                        return;
+                    } else if (response.status === 500) {
+                        throw new Error(`Server error: ${errorText}`);
+                    } else {
+                        throw new Error(`Failed to load schedule: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching schedule:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load schedule data";
+                setError(errorMessage);
+                setSchedule([]);
+                setEnrollments([]);
+                setCurrentSemester("Not Available");
+                setAcademicYear(new Date().getFullYear());
+            } finally {
+                setLoading(false);
             }
         }
-        return null;
+
+        fetchScheduleData();
+    }, []);
+
+    // Get today's schedule
+    const getTodaySchedule = (): TodaySchedule => {
+        const today = getTodayDayNumber();
+        const currentTime = getCurrentTimeMinutes();
+
+        const todayClasses = schedule.filter(c => c.dayOfWeek === today);
+
+        const currentClass = todayClasses.find(c => {
+            const start = timeToMinutes(c.startTime);
+            const end = timeToMinutes(c.endTime);
+            return currentTime >= start && currentTime <= end;
+        }) || null;
+
+        const upcomingClasses = todayClasses
+            .filter(c => {
+                const start = timeToMinutes(c.startTime);
+                return start > currentTime;
+            })
+            .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+        const completedClasses = todayClasses
+            .filter(c => {
+                const end = timeToMinutes(c.endTime);
+                return end < currentTime;
+            })
+            .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+        return {
+            currentClass,
+            upcomingClasses,
+            completedClasses
+        };
     };
 
-    const currentClass = getCurrentClass();
+    // Calculate statistics
     const totalClasses = schedule.length;
+    const totalHours = schedule.reduce((total, course) => {
+        const start = timeToMinutes(course.startTime);
+        const end = timeToMinutes(course.endTime);
+        return total + (end - start) / 60;
+    }, 0);
+
+    const uniqueTeachers = new Set(schedule.map(course => course.teacherId)).size;
+    const uniqueRooms = new Set(schedule.map(course => `${course.building}-${course.room}`)).size;
+
+    // Get schedule for a specific day
+    const getScheduleForDay = (dayName: string) => {
+        const dayNumber = getDayNumber(dayName);
+        return schedule.filter(c => c.dayOfWeek === dayNumber);
+    };
+
+    // Days of the week to display
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+    const todaySchedule = getTodaySchedule();
 
     return (
-        <DashboardLayout user={user} loading={loading}>
+        <DashboardLayout loading={loading} user={user}>
             <div className="space-y-8">
                 {/* Header */}
                 <div className="flex items-center justify-between">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Weekly Schedule</h1>
-                        <p className="text-gray-600 mt-1">Your class timetable for Semester 1</p>
+                        <p className="text-gray-600 mt-1">
+                            Your class timetable for {currentSemester} {academicYear}
+                        </p>
                     </div>
                     <Badge variant="secondary" className="bg-blue-50 text-blue-700 text-sm py-1 px-3">
                         {totalClasses} Classes
                     </Badge>
                 </div>
 
+                {/* Error Message */}
+                {error && (
+                    <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
+                        <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
+                        <div>
+                            <AlertTitle className="text-red-800">Note</AlertTitle>
+                            <AlertDescription className="text-red-700">{error}</AlertDescription>
+                        </div>
+                    </Alert>
+                )}
+
                 {/* Current Class Banner */}
-                {currentClass && (
+                {todaySchedule.currentClass && (
                     <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg">
                         <div className="flex items-center justify-between">
                             <div>
@@ -232,25 +334,25 @@ export default function StudentSchedulePage() {
                                     <span className="text-green-200 font-medium">Currently in class</span>
                                 </div>
                                 <h2 className="text-2xl font-bold mb-1">
-                                    {currentClass.courseCode} - {currentClass.courseName}
+                                    {todaySchedule.currentClass.courseCode} - {todaySchedule.currentClass.courseName}
                                 </h2>
                                 <div className="flex items-center gap-4 text-green-100">
                                     <div className="flex items-center gap-1">
                                         <User className="w-4 h-4" />
-                                        <span>{currentClass.teacher}</span>
+                                        <span>{todaySchedule.currentClass.teacherName}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                         <MapPin className="w-4 h-4" />
-                                        <span>Room {currentClass.room}</span>
+                                        <span>{todaySchedule.currentClass.building} - Room {todaySchedule.currentClass.room}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                         <Clock className="w-4 h-4" />
-                                        <span>Until {formatTime(currentClass.end)}</span>
+                                        <span>Until {formatTime(todaySchedule.currentClass.endTime)}</span>
                                     </div>
                                 </div>
                             </div>
                             <div className="bg-white/20 backdrop-blur-sm rounded-xl p-4 text-center">
-                                <div className="text-2xl font-bold">{formatTime(currentClass.end)}</div>
+                                <div className="text-2xl font-bold">{formatTime(todaySchedule.currentClass.endTime)}</div>
                                 <div className="text-green-200 text-sm">Ends at</div>
                             </div>
                         </div>
@@ -274,13 +376,7 @@ export default function StudentSchedulePage() {
                                 <Clock className="w-6 h-6 text-purple-200" />
                                 <div className="text-purple-200 text-sm font-medium">Class Hours</div>
                             </div>
-                            <div className="text-3xl font-bold mb-1">
-                                {schedule.reduce((total, course) => {
-                                    const start = timeToMinutes(course.start);
-                                    const end = timeToMinutes(course.end);
-                                    return total + (end - start) / 60;
-                                }, 0).toFixed(1)}
-                            </div>
+                            <div className="text-3xl font-bold mb-1">{totalHours.toFixed(1)}</div>
                             <div className="text-purple-200 text-sm">Hours/Week</div>
                         </div>
 
@@ -289,9 +385,7 @@ export default function StudentSchedulePage() {
                                 <User className="w-6 h-6 text-green-200" />
                                 <div className="text-green-200 text-sm font-medium">Instructors</div>
                             </div>
-                            <div className="text-3xl font-bold mb-1">
-                                {new Set(schedule.map(course => course.teacher)).size}
-                            </div>
+                            <div className="text-3xl font-bold mb-1">{uniqueTeachers}</div>
                             <div className="text-green-200 text-sm">Teachers</div>
                         </div>
 
@@ -300,9 +394,7 @@ export default function StudentSchedulePage() {
                                 <MapPin className="w-6 h-6 text-amber-200" />
                                 <div className="text-amber-200 text-sm font-medium">Locations</div>
                             </div>
-                            <div className="text-3xl font-bold mb-1">
-                                {new Set(schedule.map(course => course.room)).size}
-                            </div>
+                            <div className="text-3xl font-bold mb-1">{uniqueRooms}</div>
                             <div className="text-amber-200 text-sm">Different Rooms</div>
                         </div>
                     </div>
@@ -316,16 +408,17 @@ export default function StudentSchedulePage() {
                             Weekly Timetable
                         </h2>
                         <div className="flex items-center gap-2">
-                            <button 
+                            <button
                                 onClick={() => setCurrentWeek(prev => prev - 1)}
-                                className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200"
+                                className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200 disabled:opacity-50"
+                                disabled={currentWeek === 0}
                             >
                                 <ChevronLeft className="w-4 h-4" />
                             </button>
                             <span className="text-sm font-medium text-gray-700 px-3">
                                 Week {currentWeek + 1}
                             </span>
-                            <button 
+                            <button
                                 onClick={() => setCurrentWeek(prev => prev + 1)}
                                 className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all duration-200"
                             >
@@ -343,25 +436,33 @@ export default function StudentSchedulePage() {
                                 </div>
                             ))}
                         </div>
+                    ) : schedule.length === 0 ? (
+                        <div className="text-center py-12">
+                            <BookOpen className="w-16 h-16 mx-auto text-gray-300 mb-4" />
+                            <h3 className="text-lg font-medium text-gray-900 mb-2">No Schedule Available</h3>
+                            <p className="text-gray-600 max-w-md mx-auto">
+                                {error ? "Failed to load schedule data. Please try again later." :
+                                    `You are not enrolled in any courses for ${currentSemester} ${academicYear}. 
+                  Visit the courses page to enroll.`}
+                            </p>
+                        </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                             {days.map((day) => {
-                                const isToday = day === today;
-                                const dayCourses = schedule.filter((s) => s.day === day);
+                                const isToday = day === getDayName(getTodayDayNumber());
+                                const dayCourses = getScheduleForDay(day);
 
                                 return (
                                     <div
                                         key={day}
-                                        className={`border rounded-xl p-4 transition-all duration-200 ${
-                                            isToday 
-                                                ? "border-blue-500 bg-blue-50 shadow-sm" 
-                                                : "border-gray-200 bg-gray-50 hover:border-gray-300"
-                                        }`}
+                                        className={`border rounded-xl p-4 transition-all duration-200 ${isToday
+                                            ? "border-blue-500 bg-blue-50 shadow-sm"
+                                            : "border-gray-200 bg-gray-50 hover:border-gray-300"
+                                            }`}
                                     >
                                         <div className="flex items-center justify-between mb-4">
-                                            <h3 className={`font-bold text-lg ${
-                                                isToday ? "text-blue-900" : "text-gray-900"
-                                            }`}>
+                                            <h3 className={`font-bold text-lg ${isToday ? "text-blue-900" : "text-gray-900"
+                                                }`}>
                                                 {day}
                                             </h3>
                                             {isToday && (
@@ -373,58 +474,55 @@ export default function StudentSchedulePage() {
 
                                         {dayCourses.length > 0 ? (
                                             <div className="space-y-3">
-                                                {dayCourses.map((course) => (
-                                                    <div
-                                                        key={course.id}
-                                                        className={`bg-white rounded-lg p-3 border-l-4 ${
-                                                            course.type === 'lab' 
-                                                                ? 'border-l-green-500 bg-green-50' 
-                                                                : course.type === 'tutorial'
-                                                                ? 'border-l-amber-500 bg-amber-50'
-                                                                : 'border-l-blue-500'
-                                                        } shadow-sm hover:shadow-md transition-all duration-200`}
-                                                    >
-                                                        <div className="flex items-start justify-between mb-2">
-                                                            <div>
-                                                                <h4 className="font-semibold text-gray-900 text-sm">
-                                                                    {course.courseCode}
-                                                                </h4>
-                                                                <p className="text-xs text-gray-600 line-clamp-1">
-                                                                    {course.courseName}
-                                                                </p>
-                                                            </div>
-                                                            {course.type && (
-                                                                <Badge 
-                                                                    variant="secondary" 
-                                                                    className={`text-xs ${
-                                                                        course.type === 'lab' 
-                                                                            ? 'bg-green-100 text-green-800'
-                                                                            : course.type === 'tutorial'
+                                                {dayCourses.map((course) => {
+                                                    const colorClass = getCourseColor(course.courseCode);
+
+                                                    return (
+                                                        <div
+                                                            key={`${course.id}-${course.startTime}`}
+                                                            className={`rounded-lg p-3 border-l-4 shadow-sm hover:shadow-md transition-all duration-200 ${colorClass}`}
+                                                        >
+                                                            <div className="flex items-start justify-between mb-2">
+                                                                <div>
+                                                                    <h4 className="font-semibold text-gray-900 text-sm">
+                                                                        {course.courseCode}
+                                                                    </h4>
+                                                                    <p className="text-xs text-gray-600 line-clamp-1">
+                                                                        {course.courseName}
+                                                                    </p>
+                                                                </div>
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className={`text-xs ${course.type === 'lab'
+                                                                        ? 'bg-green-100 text-green-800'
+                                                                        : course.type === 'tutorial'
                                                                             ? 'bg-amber-100 text-amber-800'
-                                                                            : 'bg-blue-100 text-blue-800'
-                                                                    }`}
+                                                                            : course.type === 'seminar'
+                                                                                ? 'bg-purple-100 text-purple-800'
+                                                                                : 'bg-blue-100 text-blue-800'
+                                                                        }`}
                                                                 >
                                                                     {course.type}
                                                                 </Badge>
-                                                            )}
+                                                            </div>
+
+                                                            <div className="space-y-1 text-xs text-gray-600">
+                                                                <div className="flex items-center gap-1">
+                                                                    <Clock className="w-3 h-3" />
+                                                                    <span>{formatTime(course.startTime)} - {formatTime(course.endTime)}</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-1">
+                                                                    <MapPin className="w-3 h-3" />
+                                                                    <span>{course.building} - {course.room}</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-1">
+                                                                    <User className="w-3 h-3" />
+                                                                    <span className="truncate">{course.teacherName}</span>
+                                                                </div>
+                                                            </div>
                                                         </div>
-                                                        
-                                                        <div className="space-y-1 text-xs text-gray-600">
-                                                            <div className="flex items-center gap-1">
-                                                                <Clock className="w-3 h-3" />
-                                                                <span>{formatTime(course.start)} - {formatTime(course.end)}</span>
-                                                            </div>
-                                                            <div className="flex items-center gap-1">
-                                                                <MapPin className="w-3 h-3" />
-                                                                <span>{course.room}</span>
-                                                            </div>
-                                                            <div className="flex items-center gap-1">
-                                                                <User className="w-3 h-3" />
-                                                                <span className="truncate">{course.teacher}</span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ))}
+                                                    );
+                                                })}
                                             </div>
                                         ) : (
                                             <div className="text-center py-6 text-gray-500">

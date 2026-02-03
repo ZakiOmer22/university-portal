@@ -85,7 +85,7 @@ export default function BookDetailPage() {
     const [book, setBook] = useState<Book | null>(null);
     const [loading, setLoading] = useState(true);
     const [borrowStatus, setBorrowStatus] = useState<{ type: 'success' | 'error' | null; message: string }>({ type: null, message: '' });
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; creditLeft: number; isBanned: boolean } | null>(null);
+    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; creditLeft: number; isBanned: boolean; id: string } | null>(null);
 
     useEffect(() => {
         const storedUser = localStorage.getItem("user");
@@ -114,46 +114,46 @@ export default function BookDetailPage() {
         if (!book || !user) return;
 
         if (user.isBanned) {
-            setBorrowStatus({ 
-                type: 'error', 
-                message: "Your account is currently suspended from borrowing books. Please contact the library administration." 
+            setBorrowStatus({
+                type: 'error',
+                message: "Your account is currently suspended from borrowing books. Please contact the library administration."
             });
             return;
         }
         if (user.creditLeft <= 0) {
-            setBorrowStatus({ 
-                type: 'error', 
-                message: "You have exhausted your borrowing credits. Return some books to borrow new ones." 
+            setBorrowStatus({
+                type: 'error',
+                message: "You have exhausted your borrowing credits. Return some books to borrow new ones."
             });
             return;
         }
         if (book.availableCopies <= 0) {
-            setBorrowStatus({ 
-                type: 'error', 
-                message: "All copies are currently checked out. Please check back later or place a hold." 
+            setBorrowStatus({
+                type: 'error',
+                message: "All copies are currently checked out. Please check back later or place a hold."
             });
             return;
         }
         if (!book.isTakeawayAvailable) {
-            setBorrowStatus({ 
-                type: 'error', 
-                message: "This book is only available for reading in the library premises." 
+            setBorrowStatus({
+                type: 'error',
+                message: "This book is only available for reading in the library premises."
             });
             return;
         }
 
         // Simulate successful borrow
-        setBorrowStatus({ 
-            type: 'success', 
-            message: "Success! You have borrowed this book. Please collect it from the library within 24 hours." 
+        setBorrowStatus({
+            type: 'success',
+            message: "Success! You have borrowed this book. Please collect it from the library within 24 hours."
         });
     }
 
-    const canBorrow = book && user && 
-                     !user.isBanned && 
-                     user.creditLeft > 0 && 
-                     book.availableCopies > 0 && 
-                     book.isTakeawayAvailable;
+    const canBorrow = book && user &&
+        !user.isBanned &&
+        user.creditLeft > 0 &&
+        book.availableCopies > 0 &&
+        book.isTakeawayAvailable;
 
     if (loading) {
         return (
@@ -300,22 +300,20 @@ export default function BookDetailPage() {
                                     <button
                                         onClick={handleBorrow}
                                         disabled={!canBorrow}
-                                        className={`w-full py-4 rounded-xl font-semibold text-lg transition-all duration-200 ${
-                                            canBorrow
+                                        className={`w-full py-4 rounded-xl font-semibold text-lg transition-all duration-200 ${canBorrow
                                                 ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg hover:shadow-xl'
                                                 : 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                                        }`}
+                                            }`}
                                     >
                                         {canBorrow ? 'Borrow This Book' : 'Cannot Borrow Currently'}
                                     </button>
 
                                     {/* Status Message */}
                                     {borrowStatus.type && (
-                                        <div className={`p-4 rounded-xl border ${
-                                            borrowStatus.type === 'success' 
+                                        <div className={`p-4 rounded-xl border ${borrowStatus.type === 'success'
                                                 ? 'bg-green-50 border-green-200 text-green-700'
                                                 : 'bg-red-50 border-red-200 text-red-700'
-                                        }`}>
+                                            }`}>
                                             <div className="flex items-center gap-2">
                                                 {borrowStatus.type === 'success' ? (
                                                     <CheckCircle2 size={20} />
@@ -352,7 +350,7 @@ export default function BookDetailPage() {
                         <div>
                             <h3 className="font-semibold text-blue-900 mb-1">Borrowing Information</h3>
                             <p className="text-blue-700 text-sm">
-                                Books can be borrowed for up to 14 days. Late returns will affect your borrowing credits. 
+                                Books can be borrowed for up to 14 days. Late returns will affect your borrowing credits.
                                 Each book requires 1 credit. You can borrow multiple books simultaneously if you have sufficient credits.
                             </p>
                         </div>

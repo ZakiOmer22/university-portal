@@ -6,7 +6,7 @@ import DashboardLayout from "@/components/student/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle, ArrowLeft, User, Calendar, Mail, Clock, Reply, Archive, Flag } from "lucide-react";
+import { AlertCircle, ArrowLeft, User, Calendar, Mail, Clock, Reply, Archive, Flag, Download, Paperclip } from "lucide-react";
 
 interface Message {
     id: string;
@@ -23,78 +23,32 @@ interface Message {
     attachments?: { name: string; url: string; size: string }[];
 }
 
-const dummyMessages: Message[] = [
-    {
-        id: "msg-1",
-        senderName: "Dr. Smith",
-        senderAvatarUrl: "https://randomuser.me/api/portraits/men/32.jpg",
-        senderRole: "Computer Science Instructor",
-        senderEmail: "smith@university.edu",
-        subject: "Upcoming Final Exam Details and Preparation Guidelines",
-        body: `Dear Students,
+interface ApiResponse {
+    message: Message | null;
+    error?: string;
+    messageInfo?: string;
+}
 
-I hope this message finds you well. I'm writing to provide important details about the upcoming final exam for CS101.
+interface UserData {
+    uid: string;
+    email: string;
+    role: string;
+    fullName: string;
+    profileImage?: string;
+    isActive: boolean;
+    isApproved: boolean;
+}
 
-**Exam Details:**
-- Date: August 15, 2025
-- Time: 9:00 AM - 12:00 PM
-- Location: Main Auditorium, Science Building
-- Duration: 3 hours
-- Materials Allowed: Calculator, two double-sided cheat sheets
-
-**Exam Coverage:**
-The final exam will comprehensively cover chapters 1 to 5 of our textbook, with particular emphasis on:
-- Data structures and algorithms
-- Object-oriented programming concepts
-- Memory management
-- Basic computational complexity
-
-**Preparation Tips:**
-1. Review all lecture slides from weeks 1-12
-2. Complete the practice problems in the study guide
-3. Attend the review session this Friday at 2:00 PM
-4. Focus on understanding core concepts rather than memorization
-
-Please make sure to bring your student ID and arrive at least 15 minutes early. If you have any questions or require special accommodations, don't hesitate to reach out.
-
-Best regards,
-Dr. Smith
-Computer Science Department`,
-        timestamp: "2025-08-05T09:30:00Z",
-        isRead: false,
-        priority: "high",
-        category: "academic",
-        attachments: [
-            { name: "Exam_Study_Guide.pdf", url: "#", size: "2.4 MB" },
-            { name: "Practice_Problems.zip", url: "#", size: "1.1 MB" }
-        ]
-    },
-    {
-        id: "msg-2",
-        senderName: "Registrar Office",
-        senderRole: "University Administration",
-        senderEmail: "registrar@university.edu",
-        subject: "Fall Semester Course Registration Opens Next Week",
-        body: "Registration for the Fall semester courses will begin next Monday. Please log in to your portal to select your courses early and avoid last-minute issues.",
-        timestamp: "2025-07-30T14:00:00Z",
-        isRead: true,
-        priority: "normal",
-        category: "administrative"
-    },
-    {
-        id: "msg-3",
-        senderName: "Prof. Jane",
-        senderAvatarUrl: "https://randomuser.me/api/portraits/women/44.jpg",
-        senderRole: "Mathematics Department",
-        senderEmail: "jane@university.edu",
-        subject: "Homework 4 Feedback and Important Corrections",
-        body: "Great work on your last assignment! Just a few notes to improve: pay attention to question 3 where you missed the edge cases.",
-        timestamp: "2025-08-03T12:15:00Z",
-        isRead: false,
-        priority: "normal",
-        category: "academic"
-    },
-];
+// Create a type that matches DashboardLayout's User interface
+interface DashboardUser {
+    id: string;
+    fullName: string;
+    role: string;
+    profilePicture?: string;
+    profileImage?: string;
+    email?: string;
+    studentNumber?: string;
+}
 
 function PriorityBadge({ priority }: { priority: Message["priority"] }) {
     switch (priority) {
@@ -124,33 +78,127 @@ function CategoryBadge({ category }: { category: Message["category"] }) {
     }
 }
 
+function formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Helper function to convert UserData to DashboardUser
+function convertToDashboardUser(userData: UserData | null): DashboardUser | null {
+    if (!userData) return null;
+    
+    return {
+        id: userData.uid, // Map uid to id
+        fullName: userData.fullName,
+        role: userData.role,
+        profilePicture: userData.profileImage,
+        profileImage: userData.profileImage,
+        email: userData.email,
+        // Add studentNumber if available from other sources
+        studentNumber: undefined
+    };
+}
+
 export default function MessageDetailPage() {
     const params = useParams();
     const router = useRouter();
-    const messageId = params?.id ?? "";
+    const messageId = params?.id as string;
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<Message | null>(null);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [user, setUser] = useState<DashboardUser | null>(null);
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
+        async function fetchData() {
+            try {
+                setLoading(true);
+                setError(null);
 
-        setLoading(true);
-        setError(null);
+                // Get user from localStorage
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    try {
+                        const parsedUser = JSON.parse(storedUser) as UserData;
+                        // Convert to DashboardUser format
+                        const dashboardUser = convertToDashboardUser(parsedUser);
+                        setUser(dashboardUser);
+                        
+                        if (parsedUser.role !== 'student') {
+                            setError("Messages are only available for students");
+                            setLoading(false);
+                            return;
+                        }
+                    } catch (parseError) {
+                        console.error('Failed to parse user data:', parseError);
+                    }
+                }
 
-        setTimeout(() => {
-            const foundMsg = dummyMessages.find((msg) => msg.id === messageId);
-            if (foundMsg) {
-                setMessage(foundMsg);
-                setLoading(false);
-            } else {
-                setError("Message not found.");
+                console.log('Fetching message details from API...');
+                
+                // Fetch message details from Firebase API
+                const response = await fetch(`/api/students/messages/${messageId}`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                if (response.ok) {
+                    const data = await response.json() as ApiResponse;
+                    console.log('Message details received successfully:', data);
+                    
+                    if (data.message) {
+                        setMessage(data.message);
+                        setError(null);
+                    } else {
+                        setError(data.error || 'Message not found');
+                    }
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        setError('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        setError('Access denied. This message is not available.');
+                    } else if (response.status === 404) {
+                        setError('Message not found.');
+                    } else {
+                        setError(`Failed to load message: ${errorText}`);
+                    }
+                }
+            } catch (err) {
+                console.error('Error fetching message details:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load message data";
+                setError(errorMessage);
+            } finally {
                 setLoading(false);
             }
-        }, 900);
+        }
+
+        if (messageId) {
+            fetchData();
+        } else {
+            setError('No message ID provided');
+            setLoading(false);
+        }
     }, [messageId]);
 
     const formatMessageBody = (body: string) => {
@@ -171,13 +219,43 @@ export default function MessageDetailPage() {
         });
     };
 
+    const handleDownload = (attachment: { name: string; url: string; size: string }) => {
+        console.log('Downloading:', attachment.name);
+        // In a real app, this would trigger an actual download
+        // For now, open in new tab if it's a valid URL
+        if (attachment.url && attachment.url !== '#') {
+            window.open(attachment.url, '_blank');
+        } else {
+            alert(`Downloading ${attachment.name}...`);
+        }
+    };
+
+    const handleReply = () => {
+        if (message?.senderEmail) {
+            window.location.href = `mailto:${message.senderEmail}?subject=Re: ${message.subject}`;
+        } else {
+            alert('Reply functionality requires sender email address.');
+        }
+    };
+
+    const handleArchive = () => {
+        // In a real app, this would update the message in Firebase
+        console.log('Archiving message:', message?.id);
+        alert('Message archived (this would update the database in a real app)');
+    };
+
+    const handleReport = () => {
+        console.log('Reporting message:', message?.id);
+        alert('Message reported (this would send a report in a real app)');
+    };
+
     return (
         <DashboardLayout user={user} loading={loading}>
             <div className="space-y-8 max-w-4xl mx-auto">
                 {/* Back Button */}
                 <button
                     type="button"
-                    onClick={() => router.back()}
+                    onClick={() => router.push('/dashboard/student/messages')}
                     className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 font-medium transition-colors duration-200"
                     aria-label="Go back to messages list"
                 >
@@ -254,9 +332,20 @@ export default function MessageDetailPage() {
                                                 alt={`${message.senderName} avatar`}
                                                 className="w-20 h-20 rounded-full object-cover border-4 border-indigo-100"
                                                 loading="lazy"
+                                                onError={(e) => {
+                                                    // If image fails to load, show fallback
+                                                    const target = e.target as HTMLImageElement;
+                                                    target.style.display = 'none';
+                                                    target.nextElementSibling?.classList.remove('hidden');
+                                                }}
                                             />
                                         ) : (
                                             <div className="w-20 h-20 rounded-full bg-indigo-100 flex items-center justify-center border-4 border-indigo-200">
+                                                <User className="w-10 h-10 text-indigo-600" />
+                                            </div>
+                                        )}
+                                        {message.senderAvatarUrl && (
+                                            <div className="hidden w-20 h-20 rounded-full bg-indigo-100 flex items-center justify-center border-4 border-indigo-200">
                                                 <User className="w-10 h-10 text-indigo-600" />
                                             </div>
                                         )}
@@ -291,7 +380,7 @@ export default function MessageDetailPage() {
                                 {message.attachments && message.attachments.length > 0 && (
                                     <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                         <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2 mb-4">
-                                            <Flag className="w-5 h-5 text-blue-600" />
+                                            <Paperclip className="w-5 h-5 text-blue-600" />
                                             Attachments ({message.attachments.length})
                                         </h3>
                                         <div className="space-y-3">
@@ -299,15 +388,25 @@ export default function MessageDetailPage() {
                                                 <div
                                                     key={index}
                                                     className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-all duration-200 cursor-pointer"
+                                                    onClick={() => handleDownload(attachment)}
                                                 >
                                                     <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                                                        <span className="text-blue-600 font-bold text-sm">PDF</span>
+                                                        <span className="text-blue-600 font-bold text-sm">
+                                                            {attachment.name.split('.').pop()?.toUpperCase() || 'FILE'}
+                                                        </span>
                                                     </div>
                                                     <div className="flex-1">
                                                         <h4 className="font-medium text-gray-900">{attachment.name}</h4>
                                                         <p className="text-sm text-gray-500">{attachment.size}</p>
                                                     </div>
-                                                    <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 font-medium text-sm">
+                                                    <button 
+                                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all duration-200 font-medium text-sm"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleDownload(attachment);
+                                                        }}
+                                                    >
+                                                        <Download className="w-4 h-4 inline-block mr-2" />
                                                         Download
                                                     </button>
                                                 </div>
@@ -323,7 +422,10 @@ export default function MessageDetailPage() {
                                 <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                     <h3 className="font-semibold text-gray-900 mb-4">Message Actions</h3>
                                     <div className="space-y-3">
-                                        <button className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-green-300 hover:bg-green-50 transition-all duration-200 text-left">
+                                        <button 
+                                            className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-green-300 hover:bg-green-50 transition-all duration-200 text-left"
+                                            onClick={handleReply}
+                                        >
                                             <Reply className="w-4 h-4 text-green-600" />
                                             <div>
                                                 <div className="font-medium text-gray-900">Reply</div>
@@ -331,7 +433,10 @@ export default function MessageDetailPage() {
                                             </div>
                                         </button>
                                         
-                                        <button className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-amber-300 hover:bg-amber-50 transition-all duration-200 text-left">
+                                        <button 
+                                            className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-amber-300 hover:bg-amber-50 transition-all duration-200 text-left"
+                                            onClick={handleArchive}
+                                        >
                                             <Archive className="w-4 h-4 text-amber-600" />
                                             <div>
                                                 <div className="font-medium text-gray-900">Archive</div>
@@ -339,7 +444,10 @@ export default function MessageDetailPage() {
                                             </div>
                                         </button>
                                         
-                                        <button className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-red-300 hover:bg-red-50 transition-all duration-200 text-left">
+                                        <button 
+                                            className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:border-red-300 hover:bg-red-50 transition-all duration-200 text-left"
+                                            onClick={handleReport}
+                                        >
                                             <Flag className="w-4 h-4 text-red-600" />
                                             <div>
                                                 <div className="font-medium text-gray-900">Report</div>
@@ -371,12 +479,32 @@ export default function MessageDetailPage() {
                                             <span className="text-gray-600">Received:</span>
                                             <span className="font-medium">{new Date(message.timestamp).toLocaleDateString()}</span>
                                         </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-600">Message ID:</span>
+                                            <span className="font-mono text-xs text-gray-500">{messageId}</span>
+                                        </div>
                                     </div>
                                 </section>
                             </div>
                         </div>
                     </div>
-                ) : null}
+                ) : (
+                    !loading && !error && (
+                        <div className="text-center py-12">
+                            <AlertCircle className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                            <h3 className="text-lg font-semibold text-gray-900 mb-2">No Message Found</h3>
+                            <p className="text-gray-600 max-w-md mx-auto">
+                                The message you&apos;re looking for doesn&apos;t exist or you don&apos;t have permission to view it.
+                            </p>
+                            <button
+                                onClick={() => router.push('/dashboard/student/messages')}
+                                className="mt-6 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 font-medium"
+                            >
+                                Back to Messages
+                            </button>
+                        </div>
+                    )
+                )}
             </div>
         </DashboardLayout>
     );

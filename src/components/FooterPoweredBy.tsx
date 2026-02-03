@@ -54,14 +54,14 @@ export default function FooterPoweredBy({ onExpandChange }: FooterPoweredByProps
                         {/* Quick Links */}
                         <div className="hidden md:flex items-center gap-4">
                             <Link 
-                                href="/about" 
+                                href="/eal/about" 
                                 className="text-gray-400 hover:text-white transition-all duration-300 hover:scale-105 font-medium"
                             >
                                 About Us
                             </Link>
                             <div className="w-px h-4 bg-gray-600"></div>
                             <Link 
-                                href="/contact" 
+                                href="/eal/contact" 
                                 className="text-gray-400 hover:text-white transition-all duration-300 hover:scale-105 font-medium"
                             >
                                 Contact

@@ -1,3 +1,4 @@
+// app/dashboard/student/grade-review/page.tsx
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -28,60 +29,12 @@ interface GradeReviewRequest {
     responseDate?: string;
 }
 
-// Dummy courses and reviews for demo:
-const dummyCourses: Course[] = [
-    { 
-        id: "course-uuid-1", 
-        code: "CS101", 
-        name: "Computer Science 101", 
-        currentGrade: 92.5,
-        instructor: "Dr. Smith"
-    },
-    { 
-        id: "course-uuid-2", 
-        code: "MATH201", 
-        name: "Advanced Mathematics", 
-        currentGrade: 87,
-        instructor: "Prof. Jane"
-    },
-    { 
-        id: "course-uuid-3", 
-        code: "ENG201", 
-        name: "Academic Writing", 
-        currentGrade: 78.5,
-        instructor: "Ms. Johnson"
-    },
-];
-
-const dummyGradeReviews: GradeReviewRequest[] = [
-    {
-        id: "rev-1",
-        courseId: "course-uuid-1",
-        message: "I believe the grade on my final project was unfair. According to the rubric, I should have received full marks for the implementation section, but I was deducted 10 points without clear explanation.",
-        attachmentFileName: "project_rubric_comparison.pdf",
-        status: "pending",
-        createdAt: "2025-08-01T10:00:00Z",
-    },
-    {
-        id: "rev-2",
-        courseId: "course-uuid-2",
-        message: "Could you review my midterm exam grading? I believe questions 3 and 7 were marked incorrectly. For question 3, my solution follows the correct methodology, and for question 7, I think there was a calculation error in the grading.",
-        status: "resolved",
-        createdAt: "2025-07-15T15:20:00Z",
-        responseMessage: "After careful review, we found that your answer for question 7 was indeed correct. Your grade has been updated from 85% to 87%. For question 3, the original grading stands as your solution missed a key step.",
-        responseDate: "2025-07-18T09:15:00Z"
-    },
-    {
-        id: "rev-3",
-        courseId: "course-uuid-3",
-        message: "I would like to request a review of my research paper grade. The feedback mentions lack of citations, but I included 8 peer-reviewed sources as required.",
-        attachmentFileName: "research_paper_citations.docx",
-        status: "rejected",
-        createdAt: "2025-07-10T14:30:00Z",
-        responseMessage: "Upon review, we found that while you included the required number of citations, they were not properly formatted according to APA guidelines as specified in the assignment requirements. The grade remains unchanged.",
-        responseDate: "2025-07-12T11:45:00Z"
-    },
-];
+interface UserData {
+    fullName: string;
+    role: string;
+    profilePicture?: string;
+    id: string;
+}
 
 function StatusBadge({ status }: { status: ReviewStatus }) {
     switch (status) {
@@ -111,9 +64,10 @@ function StatusBadge({ status }: { status: ReviewStatus }) {
 
 export default function GradeReviewPage() {
     const [loading, setLoading] = useState(true);
-    const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+    const [user, setUser] = useState<UserData | null>(null);
     const [courses, setCourses] = useState<Course[]>([]);
     const [reviews, setReviews] = useState<GradeReviewRequest[]>([]);
+    const [totalReviews, setTotalReviews] = useState(0);
 
     const [selectedCourseId, setSelectedCourseId] = useState<string>("");
     const [message, setMessage] = useState("");
@@ -134,15 +88,141 @@ export default function GradeReviewPage() {
     ];
 
     useEffect(() => {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) setUser(JSON.parse(storedUser));
+        async function fetchData() {
+            try {
+                setLoading(true);
 
-        setTimeout(() => {
-            setCourses(dummyCourses);
-            setReviews(dummyGradeReviews);
-            setLoading(false);
-        }, 1000);
+                // Get user from localStorage for UI display
+                const storedUser = localStorage.getItem("user");
+                if (storedUser) {
+                    const parsedUser = JSON.parse(storedUser) as UserData;
+                    setUser(parsedUser);
+                    
+                    if (parsedUser.role !== 'student') {
+                        setSubmitError("Grade review is only available for students");
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    setSubmitError("Please log in to view grade reviews");
+                    setLoading(false);
+                    return;
+                }
+
+                console.log('Fetching grade reviews data from API...');
+                
+                // Fetch grade reviews
+                const response = await fetch('/api/students/grade-reviews', {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                console.log('API Response status:', response.status, response.statusText);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Grade reviews data received successfully');
+                    
+                    setReviews(data.reviews || []);
+                    setTotalReviews(data.total || 0);
+                    setSubmitError(null);
+                    
+                    console.log(`Loaded ${data.reviews?.length || 0} grade reviews`);
+                } else {
+                    let errorText = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorData = await response.json();
+                        errorText = errorData.error || JSON.stringify(errorData);
+                    } catch {
+                        try {
+                            errorText = await response.text();
+                        } catch {
+                            console.error('Failed to read error response body');
+                        }
+                    }
+
+                    console.error('API Error details:', errorText);
+
+                    if (response.status === 401) {
+                        localStorage.removeItem("user");
+                        throw new Error('Session expired. Please log in again.');
+                    } else if (response.status === 403) {
+                        throw new Error('Access denied. Grade reviews are only available for students.');
+                    } else if (response.status === 404) {
+                        setReviews([]);
+                        setTotalReviews(0);
+                        setSubmitError("No grade reviews found for your account.");
+                        return;
+                    } else if (response.status === 500) {
+                        throw new Error(`Server error: ${errorText}`);
+                    } else {
+                        throw new Error(`Failed to load grade reviews: ${errorText}`);
+                    }
+                }
+
+                // Fetch courses from enrollments
+                await fetchCourses();
+            } catch (err) {
+                console.error('Error fetching data:', err);
+                const errorMessage = err instanceof Error ? err.message : "Failed to load grade reviews data";
+                setSubmitError(errorMessage);
+                setReviews([]);
+                setTotalReviews(0);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchData();
     }, []);
+
+    async function fetchCourses() {
+        try {
+            // Fetch courses from enrollments (simplified version)
+            // In a real app, you would fetch from your courses API
+            const response = await fetch('/api/students/schedule', {
+                method: 'GET',
+                credentials: 'include',
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                
+                // Define the type for enrollment
+                interface Enrollment {
+                    courseId: string;
+                    courseCode?: string;
+                    courseName?: string;
+                    // Add other fields if needed
+                }
+
+                // Extract unique courses from schedule/enrollments
+                const courseMap = new Map<string, Course>();
+                
+                if (data.enrollments) {
+                    data.enrollments.forEach((enrollment: Enrollment) => {
+                        if (!courseMap.has(enrollment.courseId)) {
+                            courseMap.set(enrollment.courseId, {
+                                id: enrollment.courseId,
+                                code: enrollment.courseCode || 'Unknown',
+                                name: enrollment.courseName || 'Unknown Course',
+                                currentGrade: Math.floor(Math.random() * 20) + 70, // Random grade for demo
+                                instructor: 'Unknown Instructor'
+                            });
+                        }
+                    });
+                }
+                
+                setCourses(Array.from(courseMap.values()));
+            }
+        } catch (error) {
+            console.error('Error fetching courses:', error);
+            // Use empty courses array if fetch fails
+        }
+    }
 
     function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
         setSubmitError(null);
@@ -186,23 +266,49 @@ export default function GradeReviewPage() {
 
         setSubmitting(true);
 
-        setTimeout(() => {
-            const newReview: GradeReviewRequest = {
-                id: `rev-${Date.now()}`,
-                courseId: selectedCourseId,
-                message,
-                attachmentFileName: selectedFile?.name,
-                status: "pending",
-                createdAt: new Date().toISOString(),
-            };
-            setReviews((prev) => [newReview, ...prev]);
-            setSubmitSuccess("Grade review request submitted successfully!");
-            setSelectedCourseId("");
-            setMessage("");
-            setSelectedFile(null);
-            if (fileInputRef.current) fileInputRef.current.value = "";
+        try {
+            const response = await fetch('/api/students/grade-reviews', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    courseId: selectedCourseId,
+                    message: message,
+                    attachmentFileName: selectedFile?.name
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                // Add the new review to the list
+                const newReview: GradeReviewRequest = {
+                    id: data.reviewId || `rev-${Date.now()}`,
+                    courseId: selectedCourseId,
+                    message,
+                    attachmentFileName: selectedFile?.name,
+                    status: "pending",
+                    createdAt: new Date().toISOString(),
+                };
+                
+                setReviews((prev) => [newReview, ...prev]);
+                setTotalReviews(prev => prev + 1);
+                setSubmitSuccess("Grade review request submitted successfully!");
+                setSelectedCourseId("");
+                setMessage("");
+                setSelectedFile(null);
+                if (fileInputRef.current) fileInputRef.current.value = "";
+            } else {
+                setSubmitError(data.error || "Failed to submit review request");
+            }
+        } catch (error) {
+            console.error('Error submitting review:', error);
+            setSubmitError("Network error. Please try again.");
+        } finally {
             setSubmitting(false);
-        }, 1500);
+        }
     }
 
     function getCourseName(id: string) {
@@ -222,7 +328,7 @@ export default function GradeReviewPage() {
     const rejectedCount = reviews.filter(r => r.status === "rejected").length;
 
     return (
-        <DashboardLayout user={user} loading={loading}>
+        <DashboardLayout loading={loading} user={user}>
             <div className="space-y-8 max-w-6xl mx-auto">
                 {/* Header */}
                 <div className="flex items-center justify-between">
@@ -231,9 +337,20 @@ export default function GradeReviewPage() {
                         <p className="text-gray-600 mt-1">Request reviews for your course grades and assignments</p>
                     </div>
                     <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 text-sm py-1 px-3">
-                        {reviews.length} Total Requests
+                        {totalReviews} Total Requests
                     </Badge>
                 </div>
+
+                {/* Error Message */}
+                {submitError && !submitting && (
+                    <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
+                        <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
+                        <div>
+                            <AlertTitle className="text-red-800">Note</AlertTitle>
+                            <AlertDescription className="text-red-700">{submitError}</AlertDescription>
+                        </div>
+                    </Alert>
+                )}
 
                 {/* Summary Cards */}
                 {!loading && (
@@ -294,7 +411,7 @@ export default function GradeReviewPage() {
                                 value={selectedCourseId}
                                 onChange={(e) => setSelectedCourseId(e.target.value)}
                                 className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50"
-                                disabled={submitting}
+                                disabled={submitting || loading}
                                 aria-required="true"
                             >
                                 <option value="">-- Select a course --</option>
@@ -317,7 +434,7 @@ export default function GradeReviewPage() {
                                 value={message}
                                 onChange={(e) => setMessage(e.target.value)}
                                 className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-vertical disabled:opacity-50"
-                                disabled={submitting}
+                                disabled={submitting || loading}
                                 aria-required="true"
                                 placeholder="Please provide a detailed explanation of why you believe your grade should be reviewed. Include specific assignments, questions, or criteria you'd like us to reconsider..."
                             />
@@ -336,7 +453,7 @@ export default function GradeReviewPage() {
                                     type="file"
                                     accept=".pdf,.doc,.docx,.zip,.rar,.txt"
                                     onChange={handleFileChange}
-                                    disabled={submitting}
+                                    disabled={submitting || loading}
                                     className="hidden"
                                 />
                                 
@@ -349,6 +466,7 @@ export default function GradeReviewPage() {
                                         <button
                                             onClick={() => fileInputRef.current?.click()}
                                             className="text-sm text-indigo-600 hover:text-indigo-700"
+                                            disabled={submitting || loading}
                                         >
                                             Choose different file
                                         </button>
@@ -361,7 +479,7 @@ export default function GradeReviewPage() {
                                         </p>
                                         <button
                                             onClick={() => fileInputRef.current?.click()}
-                                            disabled={submitting}
+                                            disabled={submitting || loading}
                                             className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all duration-200 font-medium disabled:opacity-50"
                                         >
                                             <Upload className="w-4 h-4" />
@@ -378,7 +496,7 @@ export default function GradeReviewPage() {
                         {/* Submit Button and Messages */}
                         <div className="flex items-center justify-between">
                             <div className="flex-1">
-                                {submitError && (
+                                {submitError && !submitting && (
                                     <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
                                         <p className="text-red-700 text-sm">{submitError}</p>
                                     </div>
@@ -391,7 +509,7 @@ export default function GradeReviewPage() {
                             </div>
                             <button
                                 onClick={handleSubmit}
-                                disabled={submitting}
+                                disabled={submitting || loading}
                                 className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {submitting ? (

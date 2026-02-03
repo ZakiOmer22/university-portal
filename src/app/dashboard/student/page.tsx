@@ -45,116 +45,151 @@ interface Announcement {
   message: string;
 }
 
-// Dummy data (replace with real API fetch)
-const dummyStudent: Student = {
-  id: "stu-123",
-  fullName: "John Doe",
-  profilePicture: undefined,
-};
-
-const dummyCourses: Course[] = [
-  {
-    id: "c1",
-    code: "CS101",
-    name: "Computer Science 101",
-    instructor: "Dr. Smith",
-    currentGrade: 92,
-    nextAssignmentDue: "2025-08-20",
-    creditHours: 3,
-  },
-  {
-    id: "c2",
-    code: "MATH201",
-    name: "Advanced Mathematics",
-    instructor: "Prof. Jane",
-    currentGrade: 87,
-    nextAssignmentDue: "2025-08-22",
-    creditHours: 4,
-  },
-];
-
-const dummyAttendance: AttendanceSummary = {
-  present: 28,
-  absent: 2,
-  late: 1,
-  total: 31,
-};
-
-const dummyAssignments: Assignment[] = [
-  {
-    id: "a1",
-    title: "Project Proposal",
-    dueDate: "2025-08-20",
-    courseId: "c1",
-    status: "pending",
-  },
-  {
-    id: "a2",
-    title: "Homework 5",
-    dueDate: "2025-08-18",
-    courseId: "c2",
-    status: "completed",
-  },
-  {
-    id: "a3",
-    title: "Midterm Exam",
-    dueDate: "2025-08-25",
-    courseId: "c2",
-    status: "pending",
-  },
-];
-
-const dummyAnnouncements: Announcement[] = [
-  {
-    id: "n1",
-    title: "Campus Closed on Friday",
-    date: "2025-08-07",
-    message: "Due to maintenance, campus will be closed this Friday.",
-  },
-  {
-    id: "n2",
-    title: "New Library Hours",
-    date: "2025-08-01",
-    message: "Library hours extended to 10 PM on weekdays.",
-  },
-];
+interface DashboardData {
+  student: Student;
+  courses: Course[];
+  attendance: AttendanceSummary;
+  assignments: Assignment[];
+  announcements: Announcement[];
+  gpa?: string;
+  totalCredits?: number;
+}
 
 export default function StudentDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [student, setStudent] = useState<Student | null>(null);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [attendance, setAttendance] = useState<AttendanceSummary | null>(null);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string } | null>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [user, setUser] = useState<{ fullName: string; role: string; profilePicture?: string; id: string } | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) setUser(JSON.parse(storedUser));
-    // Simulate user & data load
-    setTimeout(() => {
+    async function loadDashboardData() {
       try {
-        setStudent(dummyStudent);
-        setCourses(dummyCourses);
-        setAttendance(dummyAttendance);
-        setAssignments(dummyAssignments);
-        setAnnouncements(dummyAnnouncements);
-        setLoading(false);
-      } catch {
-        setError("Failed to load dashboard data.");
+        // Get user from localStorage
+        const storedUser = localStorage.getItem("user");
+        if (!storedUser) {
+          setError("Please log in to view dashboard");
+          setLoading(false);
+          return;
+        }
+
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
+
+        // Get auth token
+        const authToken = localStorage.getItem("auth-token");
+        
+        // Fetch dashboard data from API
+        const response = await fetch('/api/students/dashboard', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken && { 'Authorization': `Bearer ${authToken}` }),
+          },
+          credentials: 'include',
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setDashboardData(data);
+          setError(null);
+        } else {
+          // If API fails, create minimal data from user info
+          const fallbackData: DashboardData = {
+            student: {
+              id: parsedUser.id,
+              fullName: parsedUser.fullName || "N/A",
+              profilePicture: parsedUser.profilePicture || parsedUser.profileImage,
+            },
+            courses: [],
+            attendance: {
+              present: 0,
+              absent: 0,
+              late: 0,
+              total: 0,
+            },
+            assignments: [],
+            announcements: [],
+            gpa: "0.00",
+            totalCredits: 0,
+          };
+          setDashboardData(fallbackData);
+          
+          if (response.status === 401) {
+            setError("Please log in again");
+          } else if (response.status === 404) {
+            setError("Dashboard data not found - using basic information");
+          } else {
+            const errorText = await response.text();
+            setError(errorText || "Failed to load dashboard data");
+          }
+        }
+      } catch (err) {
+        console.error('Error loading dashboard:', err);
+        setError("Failed to connect to server");
+        
+        // Minimal fallback
+        if (user) {
+          const minimalData: DashboardData = {
+            student: {
+              id: user.id,
+              fullName: user.fullName || "N/A",
+              profilePicture: user.profilePicture,
+            },
+            courses: [],
+            attendance: {
+              present: 0,
+              absent: 0,
+              late: 0,
+              total: 0,
+            },
+            assignments: [],
+            announcements: [],
+            gpa: "0.00",
+            totalCredits: 0,
+          };
+          setDashboardData(minimalData);
+        }
+      } finally {
         setLoading(false);
       }
-    }, 1200);
+    }
+
+    loadDashboardData();
   }, []);
 
-  const attendancePercent = attendance
-    ? ((attendance.present / attendance.total) * 100).toFixed(1)
+  // Helper functions
+  const attendancePercent = dashboardData?.attendance
+    ? dashboardData.attendance.total > 0 
+      ? ((dashboardData.attendance.present / dashboardData.attendance.total) * 100).toFixed(1)
+      : "0"
     : "0";
 
-  const gpa = courses.length
-    ? (courses.reduce((acc, c) => acc + c.currentGrade, 0) / courses.length).toFixed(1)
-    : "N/A";
+  // Safely calculate GPA
+  const calculateGPA = () => {
+    if (dashboardData?.gpa) return dashboardData.gpa;
+    
+    if (dashboardData?.courses && dashboardData.courses.length > 0) {
+      // Filter out courses with invalid grades
+      const validCourses = dashboardData.courses.filter(course => 
+        typeof course.currentGrade === 'number' && !isNaN(course.currentGrade)
+      );
+      
+      if (validCourses.length === 0) return "N/A";
+      
+      const average = validCourses.reduce((acc, c) => acc + c.currentGrade, 0) / validCourses.length;
+      return average.toFixed(1);
+    }
+    return "N/A";
+  };
+
+  const gpa = calculateGPA();
+
+  const totalCredits = dashboardData?.totalCredits || 
+    (dashboardData?.courses ? dashboardData.courses.reduce((acc, c) => acc + (c.creditHours || 0), 0) : 0);
+
+  const pendingAssignments = dashboardData?.assignments 
+    ? dashboardData.assignments.filter((a) => a.status === "pending").length
+    : 0;
 
   const getGradeColor = (grade: number) => {
     if (grade >= 90) return "text-green-600";
@@ -174,6 +209,20 @@ export default function StudentDashboardPage() {
     }
   };
 
+  // Safely format grade display
+  const formatGrade = (grade: number | undefined | null): string => {
+    if (grade === undefined || grade === null || isNaN(grade)) {
+      return "N/A";
+    }
+    return grade.toFixed(1);
+  };
+
+  // Safely filter courses with valid grades for display
+  const displayCourses = dashboardData?.courses?.map(course => ({
+    ...course,
+    displayGrade: formatGrade(course.currentGrade)
+  })) || [];
+
   return (
     <DashboardLayout user={user} loading={loading}>
       <div className="space-y-8">
@@ -181,7 +230,7 @@ export default function StudentDashboardPage() {
           <Alert variant="destructive" className="flex items-start gap-2 border-red-200 bg-red-50">
             <AlertCircle className="h-5 w-5 mt-0.5 text-red-600" />
             <div>
-              <AlertTitle className="text-red-800">Error</AlertTitle>
+              <AlertTitle className="text-red-800">Note</AlertTitle>
               <AlertDescription className="text-red-700">{error}</AlertDescription>
             </div>
           </Alert>
@@ -199,7 +248,7 @@ export default function StudentDashboardPage() {
               ))}
             </div>
           </>
-        ) : (
+        ) : dashboardData && (
           <>
             {/* Enhanced Analytics Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -217,9 +266,7 @@ export default function StudentDashboardPage() {
                   <BookOpen className="w-6 h-6 text-blue-200" />
                   <div className="text-blue-200 text-sm font-medium">Credits</div>
                 </div>
-                <div className="text-3xl font-bold mb-1">
-                  {courses.reduce((acc, c) => acc + c.creditHours, 0)}
-                </div>
+                <div className="text-3xl font-bold mb-1">{totalCredits}</div>
                 <div className="text-blue-200 text-sm">Total Enrolled</div>
               </div>
 
@@ -237,9 +284,7 @@ export default function StudentDashboardPage() {
                   <FileText className="w-6 h-6 text-amber-200" />
                   <div className="text-amber-200 text-sm font-medium">Assignments</div>
                 </div>
-                <div className="text-3xl font-bold mb-1">
-                  {assignments.filter((a) => a.status === "pending").length}
-                </div>
+                <div className="text-3xl font-bold mb-1">{pendingAssignments}</div>
                 <div className="text-amber-200 text-sm">Upcoming</div>
               </div>
             </div>
@@ -256,18 +301,18 @@ export default function StudentDashboardPage() {
                       Your Courses
                     </h2>
                     <Badge variant="secondary" className="bg-indigo-50 text-indigo-700">
-                      {courses.length} Enrolled
+                      {dashboardData.courses.length} Enrolled
                     </Badge>
                   </div>
                   
-                  {courses.length === 0 ? (
+                  {dashboardData.courses.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <BookOpen className="w-12 h-12 mx-auto mb-3 text-gray-300" />
                       <p>No enrolled courses found.</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {courses.map((course) => (
+                      {displayCourses.map((course) => (
                         <div
                           key={course.id}
                           className="border border-gray-200 rounded-xl p-4 hover:border-indigo-300 transition-all duration-200 hover:shadow-sm"
@@ -282,8 +327,8 @@ export default function StudentDashboardPage() {
                               </div>
                               <p className="text-sm text-gray-600 mb-2">Instructor: {course.instructor}</p>
                               <div className="flex items-center gap-4 text-sm">
-                                <span className={`font-semibold ${getGradeColor(course.currentGrade)}`}>
-                                  Grade: {course.currentGrade.toFixed(1)}%
+                                <span className={`font-semibold ${getGradeColor(course.currentGrade || 0)}`}>
+                                  Grade: {course.displayGrade}%
                                 </span>
                                 <span className="text-gray-500">•</span>
                                 <span className="text-gray-600">{course.creditHours} Credits</span>
@@ -315,18 +360,18 @@ export default function StudentDashboardPage() {
                       Upcoming Assignments
                     </h2>
                     <Badge variant="secondary" className="bg-amber-50 text-amber-700">
-                      {assignments.filter(a => a.status === "pending").length} Pending
+                      {dashboardData.assignments.filter(a => a.status === "pending").length} Pending
                     </Badge>
                   </div>
                   
-                  {assignments.length === 0 ? (
+                  {dashboardData.assignments.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
                       <p>No assignments found.</p>
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {assignments.map((a) => (
+                      {dashboardData.assignments.map((a) => (
                         <div
                           key={a.id}
                           className={`border rounded-xl p-4 transition-all duration-200 ${
@@ -375,7 +420,7 @@ export default function StudentDashboardPage() {
                     Attendance Summary
                   </h2>
                   
-                  {attendance ? (
+                  {dashboardData.attendance ? (
                     <div className="space-y-4">
                       <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl p-4 text-white text-center">
                         <div className="text-2xl font-bold mb-1">{attendancePercent}%</div>
@@ -385,17 +430,17 @@ export default function StudentDashboardPage() {
                       <div className="grid grid-cols-3 gap-3">
                         <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center">
                           <CheckCircle2 className="mx-auto mb-2 text-green-600 w-5 h-5" />
-                          <div className="text-lg font-bold text-green-900">{attendance.present}</div>
+                          <div className="text-lg font-bold text-green-900">{dashboardData.attendance.present}</div>
                           <div className="text-xs text-green-700">Present</div>
                         </div>
                         <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
                           <XCircle className="mx-auto mb-2 text-red-600 w-5 h-5" />
-                          <div className="text-lg font-bold text-red-900">{attendance.absent}</div>
+                          <div className="text-lg font-bold text-red-900">{dashboardData.attendance.absent}</div>
                           <div className="text-xs text-red-700">Absent</div>
                         </div>
                         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-center">
                           <Clock className="mx-auto mb-2 text-yellow-600 w-5 h-5" />
-                          <div className="text-lg font-bold text-yellow-900">{attendance.late}</div>
+                          <div className="text-lg font-bold text-yellow-900">{dashboardData.attendance.late}</div>
                           <div className="text-xs text-yellow-700">Late</div>
                         </div>
                       </div>
@@ -416,18 +461,18 @@ export default function StudentDashboardPage() {
                       Announcements
                     </h2>
                     <Badge variant="secondary" className="bg-indigo-50 text-indigo-700">
-                      {announcements.length} New
+                      {dashboardData.announcements.length} New
                     </Badge>
                   </div>
                   
-                  {announcements.length === 0 ? (
+                  {dashboardData.announcements.length === 0 ? (
                     <div className="text-center py-8 text-gray-500">
                       <Bell className="w-12 h-12 mx-auto mb-3 text-gray-300" />
                       <p>No announcements found.</p>
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {announcements.map((n) => (
+                      {dashboardData.announcements.map((n) => (
                         <div
                           key={n.id}
                           className="border border-indigo-100 rounded-xl p-4 bg-indigo-50/50 hover:bg-indigo-50 transition-all duration-200"

@@ -11,10 +11,12 @@ type AuthGuardProps = {
 };
 
 interface UserData {
+    id?: string;
     fullName?: string;
     email?: string;
     role?: string;
     activated?: boolean;
+    profileImage?: string;
 }
 
 export default function AuthGuard({
@@ -29,61 +31,130 @@ export default function AuthGuard({
     const [userRole, setUserRole] = useState<string | null>(null);
     const [user, setUser] = useState<UserData | null>(null);
 
-    // Check if current page is home page
+    // Check if current page is home page or public routes
     const isHomePage = pathname === "/";
+    const isPublicRoute = [
+        "/auth/login",
+        "/auth/register",
+        "/auth/forgot-password",
+        "/auth/activation-pending",
+        "/auth/reset-password",
+        "/blog",
+        "/academics",
+        "/admissions",
+        "/departments",
+        "/student-life",
+        "/resources",
+    ].some(route => pathname.startsWith(route));
+
+    // Check if current page is a dashboard page
+    const isDashboardPage = pathname.startsWith("/dashboard");
 
     useEffect(() => {
-        const userJson = localStorage.getItem("user");
+        const checkAuth = () => {
+            const userJson = localStorage.getItem("user");
 
-        // If no user and not on home page, redirect to login
-        if (!userJson && !isHomePage) {
-            toast.error("Please login first.");
-            router.replace(redirectPath);
-            return;
-        }
-
-        // If no user but on home page, allow access
-        if (!userJson && isHomePage) {
-            setCheckingUser(false);
-            return;
-        }
-
-        try {
-            const userData: UserData = JSON.parse(userJson!);
-            setUser(userData);
-
-            if (userData.activated === false) {
-                toast.error("Account is not activated yet.");
-                router.replace("/auth/activation-pending");
+            // If on public route, allow access without checking auth
+            if (isPublicRoute && !isDashboardPage) {
+                setCheckingUser(false);
+                setAccessDenied(false);
                 return;
             }
 
-            const normalizedRole = (userData.role || "").toUpperCase();
-            setUserRole(normalizedRole);
-
-            // Only check role permissions if not on home page and allowedRoles are specified
-            if (!isHomePage && allowedRoles && !allowedRoles.map(r => r.toUpperCase()).includes(normalizedRole)) {
-                setAccessDenied(true);
-                toast.error("Access denied. You do not have permission to view this page.");
-                return;
-            }
-
-            // Only show welcome message if not on home page and we have user data
-            if (!isHomePage && userData) {
-                const userName = userData.fullName || userData.email || "User";
-                toast.success(`Welcome back, ${userName}!`);
-            }
-        } catch (error) {
-            console.error("AuthGuard error:", error);
-            if (!isHomePage) {
-                toast.error("Failed to load user data. Please login again.");
+            // If no user and not on home page or public route, redirect to login
+            if (!userJson && !isHomePage && !isPublicRoute) {
+                console.log("No user found, redirecting to login");
+                toast.error("Please login first.");
                 router.replace(redirectPath);
                 return;
             }
-        } finally {
+
+            // If no user but on home page, allow access
+            if (!userJson && (isHomePage || isPublicRoute)) {
+                setCheckingUser(false);
+                setUser(null);
+                setUserRole(null);
+                return;
+            }
+
+            try {
+                const userData: UserData = JSON.parse(userJson!);
+                setUser(userData);
+
+                if (userData.activated === false) {
+                    toast.error("Account is not activated yet.");
+                    router.replace("/auth/activation-pending");
+                    return;
+                }
+
+                const normalizedRole = (userData.role || "").toUpperCase();
+                setUserRole(normalizedRole);
+
+                // Only check role permissions if on dashboard page and allowedRoles are specified
+                if (isDashboardPage && allowedRoles && !allowedRoles.map(r => r.toUpperCase()).includes(normalizedRole)) {
+                    setAccessDenied(true);
+                    toast.error("Access denied. You do not have permission to view this page.");
+                    setCheckingUser(false);
+                    return;
+                }
+
+                // Show welcome message only on dashboard pages
+                if (isDashboardPage && userData) {
+                    const userName = userData.fullName || userData.email || "User";
+                    toast.success(`Welcome back, ${userName}!`);
+                }
+            } catch (error) {
+                console.error("AuthGuard error:", error);
+                if (isDashboardPage) {
+                    toast.error("Failed to load user data. Please login again.");
+                    router.replace(redirectPath);
+                    return;
+                }
+            } finally {
+                setCheckingUser(false);
+            }
+        };
+
+        checkAuth();
+    }, [router, allowedRoles, redirectPath, isHomePage, isPublicRoute, isDashboardPage, pathname]);
+
+    // Listen for user changes (login/logout)
+    useEffect(() => {
+        const handleUserChange = () => {
+            setCheckingUser(true);
+            setAccessDenied(false);
+            
+            // Re-check authentication when user changes
+            const userJson = localStorage.getItem("user");
+            
+            if (!userJson && isDashboardPage) {
+                console.log("User logged out, redirecting to login");
+                router.replace("/auth/login");
+                return;
+            }
+            
+            if (userJson && isDashboardPage) {
+                try {
+                    const userData: UserData = JSON.parse(userJson);
+                    const normalizedRole = (userData.role || "").toUpperCase();
+                    setUserRole(normalizedRole);
+                    
+                    // Re-check role permissions
+                    if (allowedRoles && !allowedRoles.map(r => r.toUpperCase()).includes(normalizedRole)) {
+                        setAccessDenied(true);
+                        toast.error("Access denied. You do not have permission to view this page.");
+                    }
+                } catch (error) {
+                    console.error("Error parsing user data:", error);
+                }
+            }
+            
             setCheckingUser(false);
-        }
-    }, [router, allowedRoles, redirectPath, isHomePage]);
+        };
+
+        window.addEventListener("user-changed", handleUserChange);
+        return () => window.removeEventListener("user-changed", handleUserChange);
+    }, [router, allowedRoles, isDashboardPage]);
 
     if (checkingUser) {
         return (
@@ -99,8 +170,8 @@ export default function AuthGuard({
         );
     }
 
-    // Allow access to home page regardless of authentication
-    if (isHomePage) {
+    // Allow access to home page and public routes regardless of authentication
+    if (isHomePage || isPublicRoute) {
         return <>{children}</>;
     }
 

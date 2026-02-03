@@ -1,3 +1,4 @@
+// components/Footer.tsx
 import { 
   FaFacebook, 
   FaTwitter, 
@@ -12,11 +13,15 @@ import {
   FaGooglePlay,
   FaAppStore,
   FaWindows,
-  FaApple,
-  FaDownload
+  FaDownload,
+  FaUsers,
+  FaUserTie,
+  FaChalkboardTeacher
 } from "react-icons/fa";
 import { SiMacos } from "react-icons/si";
 import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 
 export default function Footer() {
   const [showDownloadPanel, setShowDownloadPanel] = useState(false);
@@ -27,28 +32,69 @@ export default function Footer() {
       icon: FaGooglePlay,
       color: "text-green-400",
       bgColor: "bg-green-500",
-      url: "#"
+      url: "/downloads"
     },
     {
       platform: "iOS",
       icon: FaAppStore,
       color: "text-blue-400",
       bgColor: "bg-blue-500",
-      url: "#"
+      url: "/downloads"
     },
     {
       platform: "Windows",
       icon: FaWindows,
       color: "text-cyan-400",
       bgColor: "bg-cyan-500",
-      url: "#"
+      url: "/downloads"
     },
     {
       platform: "macOS",
       icon: SiMacos,
       color: "text-gray-300",
       bgColor: "bg-gray-600",
-      url: "#"
+      url: "/downloads"
+    }
+  ];
+
+  // New sections data
+  const footerSections = [
+    {
+      title: "Student Life",
+      icon: FaUsers,
+      iconColor: "from-purple-500 to-pink-600",
+      links: [
+        { label: "Clubs & Organizations", href: "/student-life/clubs" },
+        { label: "Housing & Dining", href: "/student-life/housing" },
+        { label: "Health & Wellness", href: "/student-life/health" },
+        { label: "Career Services", href: "/student-life/careers" },
+      ]
+    },
+    {
+      title: "Administration",
+      icon: FaUserTie,
+      iconColor: "from-blue-500 to-cyan-600",
+      links: [
+        { label: "University Leadership", href: "/administration/leadership" },
+        { label: "Registrar's Office", href: "/administration/registrar" },
+        { label: "Human Resources", href: "/administration/hr" },
+        { label: "Finance Office", href: "/administration/finance" },
+        { label: "Policies & Procedures", href: "/administration/policies" },
+        { label: "Reports & Statistics", href: "/administration/reports" },
+      ]
+    },
+    {
+      title: "Faculty",
+      icon: FaChalkboardTeacher,
+      iconColor: "from-emerald-500 to-teal-600",
+      links: [
+        { label: "Faculty Directory", href: "/faculty/directory" },
+        { label: "Office Hours", href: "/faculty/office-hours" },
+        { label: "Faculty Resources", href: "/faculty/resources" },
+        { label: "Course Management", href: "/faculty/courses" },
+        { label: "Research Support", href: "/faculty/research" },
+        { label: "Professional Development", href: "/faculty/development" },
+      ]
     }
   ];
 
@@ -66,7 +112,7 @@ export default function Footer() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {downloadLinks.map(({ platform, icon: Icon, color, bgColor, url }) => (
-                  <a
+                  <Link
                     key={platform}
                     href={url}
                     className="flex items-center gap-3 p-3 bg-white/5 rounded-xl border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 group"
@@ -75,8 +121,16 @@ export default function Footer() {
                       <Icon className="text-white text-sm" />
                     </div>
                     <span className="text-white text-sm font-medium">{platform}</span>
-                  </a>
+                  </Link>
                 ))}
+              </div>
+              <div className="mt-3 pt-3 border-t border-white/10">
+                <Link
+                  href="/downloads"
+                  className="block w-full text-center text-sm text-indigo-300 hover:text-indigo-200 transition-colors"
+                >
+                  View all platforms →
+                </Link>
               </div>
             </div>
           )}
@@ -85,6 +139,7 @@ export default function Footer() {
           <button
             onClick={() => setShowDownloadPanel(!showDownloadPanel)}
             className="bg-gradient-to-r from-purple-600 to-pink-600 p-4 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 hover:scale-110 group"
+            aria-label="Download apps"
           >
             <FaDownload className="text-xl text-white group-hover:animate-bounce" />
           </button>
@@ -99,12 +154,20 @@ export default function Footer() {
       <div className="absolute bottom-1/4 right-1/4 w-40 h-40 bg-indigo-500/10 rounded-full blur-3xl animate-pulse delay-1000"></div>
 
       <div className="relative z-10 pt-16 pb-8 px-6">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
-          {/* About Section */}
+        <div className="max-w-12xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
+          {/* About Section with Static Image */}
           <div className="lg:col-span-1">
             <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-r from-indigo-500 to-purple-600 p-2 rounded-xl shadow-lg">
-                <FaGraduationCap className="text-2xl text-white" />
+              <div className="bg-white p-2 rounded-xl shadow-lg">
+                <div className="w-15 h-15 relative">
+                  <Image
+                    src="/uoh.png"
+                    alt="University of Hargeisa Logo"
+                    width={120}
+                    height={120}
+                    className="object-contain"
+                  />
+                </div>
               </div>
               <h3 className="font-bold text-2xl bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent">
                 University of Hargeisa
@@ -119,18 +182,20 @@ export default function Footer() {
             <div className="mb-6 p-4 bg-white/5 rounded-xl border border-white/10">
               <div className="flex items-center gap-3 mb-2">
                 <FaDownload className="text-purple-400" />
-                <span className="text-white font-semibold">Get Our App</span>
+                <Link href="/downloads" className="text-white font-semibold hover:text-purple-300 transition-colors">
+                  Get Our App
+                </Link>
               </div>
               <div className="flex gap-2 flex-wrap">
                 {downloadLinks.slice(0, 2).map(({ platform, icon: Icon, color, url }) => (
-                  <a
+                  <Link
                     key={platform}
                     href={url}
                     className="flex items-center gap-2 px-3 py-2 bg-white/10 rounded-lg text-xs hover:bg-white/20 transition-colors"
                   >
                     <Icon className={color} />
                     <span>{platform}</span>
-                  </a>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -154,63 +219,30 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-r from-green-500 to-emerald-600 p-2 rounded-lg">
-                <FaCalendarAlt className="text-lg text-white" />
+          {/* New Sections: Student Life, Administration, Faculty */}
+          {footerSections.map((section) => (
+            <div key={section.title}>
+              <div className="flex items-center gap-3 mb-6">
+                <div className={`bg-gradient-to-r ${section.iconColor} p-2 rounded-lg`}>
+                  <section.icon className="text-lg text-white" />
+                </div>
+                <h3 className="font-bold text-lg text-white">{section.title}</h3>
               </div>
-              <h3 className="font-bold text-lg text-white">Quick Links</h3>
+              <ul className="space-y-3">
+                {section.links.map((link) => (
+                  <li key={link.href}>
+                    <Link 
+                      href={link.href} 
+                      className="group flex items-center gap-2 text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1 text-sm"
+                    >
+                      <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="space-y-3">
-              {[
-                { href: "/academics/undergraduate", label: "Undergraduate Programs" },
-                { href: "/academics/graduate", label: "Graduate Programs" },
-                { href: "/admissions/apply", label: "Admissions" },
-                { href: "/student-life/clubs", label: "Student Life" },
-                { href: "/resources/library", label: "Library" }
-              ].map(({ href, label }) => (
-                <li key={href}>
-                  <a 
-                    href={href} 
-                    className="group flex items-center gap-2 text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1 text-sm"
-                  >
-                    <div className="w-1.5 h-1.5 bg-indigo-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* News & Events */}
-          <div>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-gradient-to-r from-amber-500 to-orange-600 p-2 rounded-lg">
-                <FaNewspaper className="text-lg text-white" />
-              </div>
-              <h3 className="font-bold text-lg text-white">News & Events</h3>
-            </div>
-            <ul className="space-y-3">
-              {[
-                { href: "/blog", label: "Latest News" },
-                { href: "/events", label: "Upcoming Events" },
-                { href: "/research", label: "Research Highlights" },
-                { href: "/achievements", label: "Achievements" },
-                { href: "/alumni", label: "Alumni Network" }
-              ].map(({ href, label }) => (
-                <li key={href}>
-                  <a 
-                    href={href} 
-                    className="group flex items-center gap-2 text-gray-300 hover:text-white transition-all duration-300 hover:translate-x-1 text-sm"
-                  >
-                    <div className="w-1.5 h-1.5 bg-amber-400 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          ))}
 
           {/* Contact Info */}
           <div>
@@ -234,7 +266,7 @@ export default function Footer() {
               ))}
             </address>
             
-            {/* Newsletter Signup - Enhanced with Download */}
+            {/* Newsletter Signup */}
             <div className="mt-6 p-4 bg-white/5 rounded-xl border border-white/10">
               <p className="text-sm text-gray-300 mb-2">Stay Updated</p>
               <div className="flex gap-2 mb-3">
@@ -247,17 +279,17 @@ export default function Footer() {
                   Join
                 </button>
               </div>
-              {/* Mini Download Links */}
+              {/* Download Links */}
               <div className="flex justify-center gap-3 pt-2 border-t border-white/10">
                 {downloadLinks.slice(2, 4).map(({ platform, icon: Icon, color, url }) => (
-                  <a
+                  <Link
                     key={platform}
                     href={url}
                     className={`p-2 bg-white/5 rounded-lg hover:bg-white/10 transition-colors ${color}`}
                     title={`Download for ${platform}`}
                   >
                     <Icon className="text-sm" />
-                  </a>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -276,29 +308,29 @@ export default function Footer() {
               <span className="text-gray-400">Download:</span>
               <div className="flex gap-3">
                 {downloadLinks.map(({ platform, icon: Icon, color, url }) => (
-                  <a
+                  <Link
                     key={platform}
                     href={url}
                     className={`p-2 bg-white/5 rounded-lg hover:bg-white/10 transition-colors ${color}`}
                     title={`Download for ${platform}`}
                   >
                     <Icon className="text-sm" />
-                  </a>
+                  </Link>
                 ))}
               </div>
             </div>
             
             <div className="flex items-center gap-6 text-gray-400">
-              <a href="/privacy" className="hover:text-white transition-colors duration-300">Privacy Policy</a>
-              <a href="/terms" className="hover:text-white transition-colors duration-300">Terms of Service</a>
-              <a href="/sitemap" className="hover:text-white transition-colors duration-300">Sitemap</a>
+              <Link href="/privacy" className="hover:text-white transition-colors duration-300">Privacy Policy</Link>
+              <Link href="/terms" className="hover:text-white transition-colors duration-300">Terms of Service</Link>
+              <Link href="/sitemap" className="hover:text-white transition-colors duration-300">Sitemap</Link>
             </div>
           </div>
           
           {/* System Status */}
           <div className="flex items-center justify-center gap-2 text-gray-400 mt-4">
             <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-            <span><a href="/service" className="hover:text-white transition-colors duration-300">System Status: Operational</a></span>
+            <span><Link href="/service" className="hover:text-white transition-colors duration-300">System Status: Operational</Link></span>
           </div>
         </div>
       </div>

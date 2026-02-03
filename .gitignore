@@ -13,6 +13,13 @@
 # testing
 /coverage
 
+# production builds
+/build
+/dist
+
+# system files
+scripts/serviceAccountKey.json
+
 # next.js
 /.next/
 /out/
